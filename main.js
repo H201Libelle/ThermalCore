@@ -284,9 +284,14 @@ function resizeCanvas() {
   camera.scale = Math.min(viewWidth, viewHeight) / 700;
 }
 
-window.addEventListener('resize', resizeCanvas);
+window.addEventListener('resize', () => {
+  resizeCanvas();
+  setupVarioCanvas();
+});
 
 window.addEventListener('keydown', (e) => {
+  if (!options.muted) audioVario.resume();
+
   switch (e.key) {
     case 'ArrowLeft':  input.left = true;  e.preventDefault(); break;
     case 'ArrowRight': input.right = true; e.preventDefault(); break;
@@ -310,6 +315,7 @@ window.addEventListener('keydown', (e) => {
     case 'm':
     case 'M':
       options.muted = !options.muted;
+      if (!options.muted) audioVario.resume();
       break;
   }
 });
@@ -325,7 +331,10 @@ window.addEventListener('blur', () => {
   input.right = false;
 });
 
-world.addEventListener('pointerdown', startRound);
+world.addEventListener('pointerdown', () => {
+  if (!options.muted) audioVario.resume();
+  startRound();
+});
 
 /* -------------------------------------------------------------- world view */
 
@@ -670,6 +679,202 @@ function drawChrome() {
   ctx.restore();
 }
 
+/* -------------------------------------------------------------- variometer */
+
+/**
+ * A Winter-style pneumatic vario face: zero at the nine o'clock position with
+ * climb sweeping clockwise over the top, so needle-up always means going up.
+ * Full scale is +/- 5 m/s over 130 degrees either side of zero.
+ */
+const varioCanvas = document.getElementById('vario');
+const vctx = varioCanvas.getContext('2d');
+
+const VARIO_FACE = 260;             // logical drawing size (px)
+const VARIO_SWEEP = 130 * DEG;      // deflection at full scale
+
+function setupVarioCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  varioCanvas.width = Math.round(VARIO_FACE * dpr);
+  varioCanvas.height = Math.round(VARIO_FACE * dpr);
+  vctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function varioAngle(v) {
+  return Math.PI + clamp(v / CFG.vario.range, -1, 1) * VARIO_SWEEP;
+}
+
+function drawNeedle(cx, cy, angle, length, width, colour, tail) {
+  vctx.save();
+  vctx.translate(cx, cy);
+  vctx.rotate(angle);
+  vctx.fillStyle = colour;
+  vctx.beginPath();
+  vctx.moveTo(length, 0);
+  vctx.lineTo(0, -width);
+  vctx.lineTo(-tail, -width * 0.55);
+  vctx.lineTo(-tail, width * 0.55);
+  vctx.lineTo(0, width);
+  vctx.closePath();
+  vctx.fill();
+  vctx.restore();
+}
+
+function drawVario() {
+  const cx = VARIO_FACE / 2;
+  const cy = VARIO_FACE / 2;
+  const r = VARIO_FACE / 2 - 12;
+
+  vctx.clearRect(0, 0, VARIO_FACE, VARIO_FACE);
+
+  // --- bezel and face ----------------------------------------------------
+  vctx.beginPath();
+  vctx.arc(cx, cy, r + 8, 0, TWO_PI);
+  vctx.fillStyle = '#0c1017';
+  vctx.fill();
+  vctx.lineWidth = 3;
+  vctx.strokeStyle = '#2b3646';
+  vctx.stroke();
+
+  const face = vctx.createRadialGradient(cx, cy - r * 0.3, r * 0.1, cx, cy, r);
+  face.addColorStop(0, '#1b2431');
+  face.addColorStop(1, '#0d1219');
+  vctx.beginPath();
+  vctx.arc(cx, cy, r, 0, TWO_PI);
+  vctx.fillStyle = face;
+  vctx.fill();
+
+  // --- coloured sectors: climb green, sink red ---------------------------
+  vctx.lineWidth = 7;
+  vctx.strokeStyle = 'rgba(74, 222, 128, 0.20)';
+  vctx.beginPath();
+  vctx.arc(cx, cy, r - 6, varioAngle(0), varioAngle(CFG.vario.range));
+  vctx.stroke();
+
+  vctx.strokeStyle = 'rgba(248, 113, 113, 0.16)';
+  vctx.beginPath();
+  vctx.arc(cx, cy, r - 6, varioAngle(-CFG.vario.range), varioAngle(0));
+  vctx.stroke();
+
+  // --- graduations -------------------------------------------------------
+  vctx.textAlign = 'center';
+  vctx.textBaseline = 'middle';
+  for (let v = -CFG.vario.range; v <= CFG.vario.range + 1e-6; v += 0.5) {
+    const major = Math.abs(v - Math.round(v)) < 1e-6;
+    const a = varioAngle(v);
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const outer = r - 4;
+    const inner = outer - (major ? 13 : 7);
+
+    vctx.beginPath();
+    vctx.moveTo(cx + cos * outer, cy + sin * outer);
+    vctx.lineTo(cx + cos * inner, cy + sin * inner);
+    vctx.lineWidth = major ? 2.2 : 1.2;
+    vctx.strokeStyle = major ? 'rgba(220, 232, 245, 0.85)' : 'rgba(160, 180, 205, 0.4)';
+    vctx.stroke();
+
+    if (major) {
+      const lr = inner - 14;
+      vctx.fillStyle = 'rgba(226, 236, 248, 0.9)';
+      vctx.font = '600 15px ui-monospace, "Consolas", monospace';
+      vctx.fillText(String(Math.abs(Math.round(v))), cx + cos * lr, cy + sin * lr);
+    }
+  }
+
+  vctx.fillStyle = 'rgba(140, 160, 185, 0.75)';
+  vctx.font = '600 12px ui-monospace, "Consolas", monospace';
+  vctx.fillText('m/s', cx, cy + r * 0.42);
+  vctx.font = '10px ui-monospace, "Consolas", monospace';
+  vctx.fillStyle = 'rgba(140, 160, 185, 0.45)';
+  vctx.fillText('VARIO', cx, cy - r * 0.42);
+
+  // --- the true, unlagged climb rate, for comparison ---------------------
+  if (options.showLagGhost) {
+    drawNeedle(cx, cy, varioAngle(glider.netClimb), r - 22, 2.2,
+      'rgba(245, 165, 36, 0.45)', 14);
+  }
+
+  // --- the needle the pilot actually has ---------------------------------
+  drawNeedle(cx, cy, varioAngle(glider.varioIndicated), r - 16, 5,
+    '#f2f6fb', 26);
+
+  vctx.beginPath();
+  vctx.arc(cx, cy, 8, 0, TWO_PI);
+  vctx.fillStyle = '#39465a';
+  vctx.fill();
+  vctx.beginPath();
+  vctx.arc(cx, cy, 3.5, 0, TWO_PI);
+  vctx.fillStyle = '#0c1017';
+  vctx.fill();
+}
+
+/* -------------------------------------------------------------- audio vario */
+
+/**
+ * Audio vario: interrupted tone in lift, rising in pitch and repetition rate
+ * with the climb; a continuous low tone in strong sink; silence in the weak
+ * band between, which is what makes the transition audible at all.
+ */
+const audioVario = {
+  ctx: null,
+  osc: null,
+  gain: null,
+  phase: 0,
+
+  ensure() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+
+    this.ctx = new AC();
+    this.osc = this.ctx.createOscillator();
+    this.gain = this.ctx.createGain();
+    const lp = this.ctx.createBiquadFilter();
+
+    this.osc.type = 'square';
+    this.osc.frequency.value = 440;
+    lp.type = 'lowpass';
+    lp.frequency.value = 2400;
+    this.gain.gain.value = 0;
+
+    this.osc.connect(lp).connect(this.gain).connect(this.ctx.destination);
+    this.osc.start();
+  },
+
+  // Browsers will not start an AudioContext without a user gesture.
+  resume() {
+    this.ensure();
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+
+  update(dt, v, silent) {
+    if (!this.ctx) return;
+
+    let target = 0;
+    let freq = 440;
+
+    if (!silent && v > 0.15) {
+      const c = clamp(v, 0, CFG.vario.range);
+      freq = 420 * Math.pow(2, c / 2.6);
+      const rate = 1.4 + 1.7 * c;                  // beeps per second
+      const duty = clamp(0.58 - 0.055 * c, 0.22, 0.58);
+      this.phase = (this.phase + rate * dt) % 1;
+      target = this.phase < duty ? 0.06 : 0;
+    } else if (!silent && v < -1.0) {
+      const s = clamp(v, -CFG.vario.range, -1);
+      freq = 255 * Math.pow(2, (s + 1) / 6);
+      this.phase = 0;
+      target = 0.045;                              // continuous sink tone
+    } else {
+      this.phase = 0;
+    }
+
+    const now = this.ctx.currentTime;
+    this.osc.frequency.setTargetAtTime(freq, now, 0.02);
+    this.gain.gain.setTargetAtTime(target, now, 0.008);
+  }
+};
+
 /* ------------------------------------------------------------------ render */
 
 function render() {
@@ -686,6 +891,7 @@ function render() {
   drawTurnCircle();
   drawGlider();
   drawChrome();
+  drawVario();
 }
 
 /* --------------------------------------------------------------- main loop */
@@ -711,12 +917,14 @@ function frame(now) {
 
   updateCamera(dt);
   updateParticles(dt);
+  audioVario.update(dt, glider.varioIndicated, options.muted || round.phase !== 'flying');
   render();
 
   requestAnimationFrame(frame);
 }
 
 resizeCanvas();
+setupVarioCanvas();
 initParticles();
 resetRound();
 requestAnimationFrame(frame);
