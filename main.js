@@ -183,6 +183,8 @@ function resetRound() {
 
   camera.x = glider.x;
   camera.y = glider.y;
+
+  refreshOverlay();
 }
 
 /* ---------------------------------------------------------------- integrate */
@@ -241,10 +243,12 @@ function startRound() {
   if (round.phase === 'flying') return;
   if (round.phase === 'finished') resetRound();
   round.phase = 'flying';
+  refreshOverlay();
 }
 
 function endRound() {
   round.phase = 'finished';
+  refreshOverlay();
 }
 
 /* ------------------------------------------------------------------ camera */
@@ -894,6 +898,140 @@ function render() {
   drawVario();
 }
 
+/* ---------------------------------------------------------- instrument panel */
+
+const ui = {
+  vario: document.getElementById('vario-value'),
+  alt: document.getElementById('alt-value'),
+  gain: document.getElementById('alt-gain'),
+  timer: document.getElementById('timer-value'),
+  timerFill: document.getElementById('timer-fill'),
+  bank: document.getElementById('bank-value'),
+  radius: document.getElementById('radius-value'),
+  sink: document.getElementById('sink-value'),
+  air: document.getElementById('air-value'),
+  avg: document.getElementById('avg-value'),
+  inLift: document.getElementById('inlift-value'),
+  badgeBlind: document.getElementById('badge-blind'),
+  badgeMuted: document.getElementById('badge-muted'),
+  overlay: document.getElementById('overlay'),
+  overlayTitle: document.getElementById('overlay-title'),
+  overlayBody: document.getElementById('overlay-body'),
+  overlayStats: document.getElementById('overlay-stats'),
+  overlayCue: document.getElementById('overlay-cue')
+};
+
+const signed = (v, digits = 2) => (v >= 0 ? '+' : '') + v.toFixed(digits);
+
+let hudTimer = 0;
+
+function updateHud(dt) {
+  // The needle is redrawn every frame; the digits only need ~20 Hz.
+  hudTimer += dt;
+  if (hudTimer < 0.05) return;
+  hudTimer = 0;
+
+  const gain = glider.altitude - round.startAltitude;
+  const remaining = Math.max(0, CFG.round.duration - round.elapsed);
+
+  ui.vario.textContent = signed(glider.varioIndicated, 1);
+  ui.vario.style.color =
+    glider.varioIndicated > 0.1 ? 'var(--lift)' :
+    glider.varioIndicated < -0.1 ? 'var(--sink)' : 'var(--text)';
+
+  ui.alt.textContent = Math.round(glider.altitude);
+  ui.gain.textContent = signed(gain, 0);
+  ui.gain.className = 'delta ' + (gain > 0 ? 'up' : gain < 0 ? 'down' : '');
+
+  ui.timer.textContent = remaining.toFixed(1);
+  ui.timerFill.style.transform = `scaleX(${remaining / CFG.round.duration})`;
+  ui.timerFill.classList.toggle('low', remaining <= 20);
+
+  const bankDeg = Math.abs(glider.bank) / DEG;
+  const side = glider.bank > 1 * DEG ? ' R' : glider.bank < -1 * DEG ? ' L' : '';
+  ui.bank.textContent = `${bankDeg.toFixed(0)}°${side}`;
+
+  const r = turnRadius(glider.bank);
+  ui.radius.textContent = isFinite(r) && r < 9999 ? `${r.toFixed(0)} m` : '∞';
+
+  ui.sink.textContent = (-polarSink(glider.bank)).toFixed(2);
+  ui.air.textContent = signed(glider.airClimb, 2);
+  ui.air.style.color = glider.airClimb > 0 ? 'var(--lift)' : 'var(--sink)';
+
+  ui.avg.textContent = round.elapsed > 1 ? signed(gain / round.elapsed, 2) : '0.00';
+  ui.inLift.textContent = round.elapsed > 0.5
+    ? `${Math.round((round.timeInLift / round.elapsed) * 100)}%`
+    : '0%';
+
+  ui.badgeBlind.hidden = !options.blind;
+  ui.badgeMuted.hidden = !options.muted;
+}
+
+/** A short note on what to fix next, keyed off how the round actually went. */
+function debrief(gain, avgClimb, inLiftPct) {
+  if (gain >= 90) {
+    return 'Textbook. You found the core quickly and held it near 45° of bank.';
+  }
+  if (gain >= 55) {
+    return 'Solidly centred. The remaining loss is in the first turns — commit to a ' +
+           'correction as soon as the vario starts falling, not after it bottoms out.';
+  }
+  if (gain >= 20) {
+    return 'You were in the thermal but circling off to one side. Remember the needle ' +
+           'lags 1.5 s: the best lift is roughly a quarter circle before the peak reading.';
+  }
+  if (gain >= 0) {
+    return 'Barely holding on. Try a steeper turn — at 45° the circle is small ' +
+           'enough to stay inside the core, and shallow circles drift out into the sink.';
+  }
+  if (inLiftPct < 25) {
+    return 'Mostly outside the thermal. When the vario reads sink all the way round, ' +
+           'straighten up briefly and move on before turning again.';
+  }
+  return 'Losing height while turning. Watch where the needle peaks, then shift the ' +
+         'circle towards that side on the next lap.';
+}
+
+function refreshOverlay() {
+  if (round.phase === 'flying') {
+    ui.overlay.hidden = true;
+    return;
+  }
+
+  ui.overlay.hidden = false;
+
+  if (round.phase === 'ready') {
+    ui.overlayTitle.textContent = 'ThermalCore';
+    ui.overlayBody.textContent =
+      'You are climbing away in an LS-1f. A thermal is somewhere close by — find ' +
+      'its core, centre your circle on it, and gain as much altitude as you can in ' +
+      '120 seconds.';
+    ui.overlayStats.hidden = true;
+    ui.overlayCue.innerHTML = 'Press <kbd>Space</kbd> or click to launch';
+    return;
+  }
+
+  const gain = glider.altitude - round.startAltitude;
+  const avgClimb = gain / CFG.round.duration;
+  const inLiftPct = Math.round((round.timeInLift / CFG.round.duration) * 100);
+
+  ui.overlayTitle.textContent = gain > 0
+    ? `+${Math.round(gain)} m gained`
+    : `${Math.round(gain)} m lost`;
+  ui.overlayBody.textContent = debrief(gain, avgClimb, inLiftPct);
+
+  ui.overlayStats.innerHTML = [
+    ['Altitude gained', `${signed(gain, 0)} m`],
+    ['Average climb', `${signed(avgClimb, 2)} m/s`],
+    ['Best indicated climb', `${signed(round.bestClimb, 2)} m/s`],
+    ['Time in lift', `${inLiftPct}%`],
+    ['Peak altitude', `${Math.round(round.maxAltitude)} m`]
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  ui.overlayStats.hidden = false;
+
+  ui.overlayCue.innerHTML = 'Press <kbd>R</kbd> or <kbd>Space</kbd> to fly again';
+}
+
 /* --------------------------------------------------------------- main loop */
 
 let lastFrame = performance.now();
@@ -918,6 +1056,7 @@ function frame(now) {
   updateCamera(dt);
   updateParticles(dt);
   audioVario.update(dt, glider.varioIndicated, options.muted || round.phase !== 'flying');
+  updateHud(dt);
   render();
 
   requestAnimationFrame(frame);
