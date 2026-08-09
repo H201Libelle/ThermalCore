@@ -31,10 +31,10 @@ const CFG = {
     x: 0,
     y: 0,
     coreStrength: 3.0,      // m/s at the core
-    coreSigma: 55,          // m, standard deviation of the lift Gaussian
-    ringStrength: 1.7,      // m/s of sink in the surrounding ring
-    ringRadius: 150,        // m, distance from core to the sink maximum
-    ringSigma: 60,          // m, width of the sink ring
+    coreSigma: 100,         // m, standard deviation of the lift Gaussian
+    ringStrength: 1.6,      // m/s of sink in the surrounding ring
+    ringRadius: 240,        // m, distance from core to the sink maximum
+    ringSigma: 85,          // m, width of the sink ring
     turbulence: 0.18,       // m/s, low-frequency roughness
   },
 
@@ -46,7 +46,7 @@ const CFG = {
   round: {
     duration: 120,          // s
     startAltitude: 1000,    // m
-    startOffset: 260,       // m from the core at launch
+    startOffset: 190,       // m from the core at launch
   },
 
   trace: {
