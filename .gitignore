@@ -1,0 +1,14 @@
+# Editor / tooling
+.claude/
+.vscode/
+.idea/
+*.swp
+
+# OS cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Node (not required to run ThermalCore, only for optional tooling)
+node_modules/
+npm-debug.log*

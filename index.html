@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ThermalCore &mdash; Thermal Centring Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <h1 class="brand">Thermal<span>Core</span></h1>
+      <p class="tagline">LS-1f thermal centring trainer</p>
+      <div class="hint-keys">
+        <kbd>&larr;</kbd><kbd>&rarr;</kbd> bank
+        <span class="sep">&middot;</span>
+        <kbd>M</kbd> audio
+        <span class="sep">&middot;</span>
+        <kbd>B</kbd> blind
+        <span class="sep">&middot;</span>
+        <kbd>L</kbd> lag ghost
+        <span class="sep">&middot;</span>
+        <kbd>R</kbd> restart
+      </div>
+    </header>
+
+    <main class="stage">
+      <section class="canvas-wrap">
+        <canvas id="world"></canvas>
+
+        <div id="overlay" class="overlay">
+          <div class="overlay-card" id="overlay-card">
+            <h2 id="overlay-title">ThermalCore</h2>
+            <p id="overlay-body">
+              You are climbing away in an LS-1f. A thermal is somewhere close by &mdash;
+              find its core, centre your circle on it, and gain as much altitude as
+              you can in 120&nbsp;seconds.
+            </p>
+            <dl class="overlay-stats" id="overlay-stats" hidden></dl>
+            <p class="overlay-cue" id="overlay-cue">Press <kbd>Space</kbd> or click to launch</p>
+          </div>
+        </div>
+
+        <div class="canvas-badges">
+          <span class="badge" id="badge-blind" hidden>BLIND</span>
+          <span class="badge" id="badge-muted" hidden>MUTED</span>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="instrument instrument--vario">
+          <canvas id="vario" width="260" height="260"></canvas>
+          <div class="vario-digital">
+            <span id="vario-value">0.0</span><em>m/s</em>
+          </div>
+          <p class="instrument-label">Variometer &mdash; 1.5&nbsp;s lag</p>
+        </div>
+
+        <div class="instrument instrument--altimeter">
+          <p class="instrument-label">Altimeter</p>
+          <div class="readout readout--xl">
+            <span id="alt-value">1000</span><em>m</em>
+          </div>
+          <div class="readout-sub">
+            Gain <span id="alt-gain" class="delta">+0</span>&thinsp;m
+          </div>
+        </div>
+
+        <div class="instrument instrument--timer">
+          <p class="instrument-label">Round</p>
+          <div class="readout readout--lg">
+            <span id="timer-value">120.0</span><em>s</em>
+          </div>
+          <div class="timer-bar"><i id="timer-fill"></i></div>
+        </div>
+
+        <div class="instrument instrument--flight">
+          <p class="instrument-label">Flight state</p>
+          <ul class="datagrid">
+            <li><span>Bank</span><b id="bank-value">0&deg;</b></li>
+            <li><span>Turn radius</span><b id="radius-value">&infin;</b></li>
+            <li><span>Polar sink</span><b id="sink-value">-0.80</b></li>
+            <li><span>Air mass</span><b id="air-value">0.00</b></li>
+          </ul>
+        </div>
+
+        <div class="instrument instrument--score">
+          <p class="instrument-label">Centring</p>
+          <ul class="datagrid">
+            <li><span>Avg climb</span><b id="avg-value">0.00</b></li>
+            <li><span>Time in lift</span><b id="inlift-value">0%</b></li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
