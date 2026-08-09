@@ -269,6 +269,10 @@ function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
   const rect = world.getBoundingClientRect();
 
+  // A hidden or not-yet-laid-out canvas reports zero; keep the last good size
+  // rather than dividing by it later.
+  if (rect.width < 1 || rect.height < 1) return;
+
   viewWidth = rect.width;
   viewHeight = rect.height;
 
@@ -332,16 +336,356 @@ function worldToScreen(wx, wy) {
   };
 }
 
-/* ------------------------------------------------------------- render stub */
+/* --------------------------------------------------------------- particles */
+
+/**
+ * Specks of dust circulating in the thermal. They rotate faster near the core
+ * (real thermals carry rotation) and are drawn warm where the air is going up,
+ * cold where it is going down.
+ */
+const PARTICLE_COUNT = 260;
+const PARTICLE_FIELD = 340; // m, radius of the region they are seeded in
+const particles = [];
+
+function initParticles() {
+  particles.length = 0;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    particles.push({
+      angle: Math.random() * TWO_PI,
+      radius: Math.sqrt(Math.random()) * PARTICLE_FIELD,
+      phase: Math.random() * TWO_PI,
+      size: 0.7 + Math.random() * 1.5
+    });
+  }
+}
+
+function updateParticles(dt) {
+  const t = CFG.thermal;
+  for (const q of particles) {
+    const spin = 0.42 * Math.exp(-(q.radius * q.radius) / (2 * (t.coreSigma * 1.6) ** 2));
+    q.angle += (spin + 0.02) * dt;
+    q.radius -= 3.5 * dt * Math.exp(-(q.radius * q.radius) / (2 * (t.ringRadius) ** 2));
+    q.phase += dt * 1.4;
+    if (q.radius < 6) {
+      q.radius = PARTICLE_FIELD * (0.85 + Math.random() * 0.15);
+      q.angle = Math.random() * TWO_PI;
+    }
+  }
+}
+
+function drawParticles() {
+  const t = CFG.thermal;
+  ctx.save();
+  for (const q of particles) {
+    const wx = t.x + Math.sin(q.angle) * q.radius;
+    const wy = t.y + Math.cos(q.angle) * q.radius;
+    const s = worldToScreen(wx, wy);
+    if (s.x < -20 || s.x > viewWidth + 20 || s.y < -20 || s.y > viewHeight + 20) continue;
+
+    const w = airVerticalSpeed(wx, wy);
+    const twinkle = 0.65 + 0.35 * Math.sin(q.phase);
+
+    if (w > 0.05) {
+      const a = clamp(w / CFG.thermal.coreStrength, 0, 1) * 0.55 * twinkle;
+      ctx.fillStyle = `rgba(255, 196, 92, ${a})`;
+    } else if (w < -0.15) {
+      const a = clamp(-w / CFG.thermal.ringStrength, 0, 1) * 0.3 * twinkle;
+      ctx.fillStyle = `rgba(120, 170, 235, ${a})`;
+    } else {
+      continue;
+    }
+
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, q.size, 0, TWO_PI);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ---------------------------------------------------------------- scenery */
+
+/** 100 m ground grid, so the camera following the glider still reads as motion. */
+function drawGrid() {
+  const spacing = 100;
+  const step = spacing * camera.scale;
+  if (step < 8) return;
+
+  const originX = viewWidth / 2 - camera.x * camera.scale;
+  const originY = viewHeight / 2 + camera.y * camera.scale;
+
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(120, 150, 185, 0.07)';
+  ctx.beginPath();
+  for (let x = originX % step; x < viewWidth; x += step) {
+    ctx.moveTo(Math.round(x) + 0.5, 0);
+    ctx.lineTo(Math.round(x) + 0.5, viewHeight);
+  }
+  for (let y = originY % step; y < viewHeight; y += step) {
+    ctx.moveTo(0, Math.round(y) + 0.5);
+    ctx.lineTo(viewWidth, Math.round(y) + 0.5);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A deliberately faint hint of where the lift is — enough to hunt with, not
+ *  enough to centre with. Hidden entirely in blind mode. */
+function drawThermalField() {
+  const t = CFG.thermal;
+  const c = worldToScreen(t.x, t.y);
+
+  const sinkOuter = (t.ringRadius + 2.2 * t.ringSigma) * camera.scale;
+  const coreOuter = 2.6 * t.coreSigma * camera.scale;
+
+  ctx.save();
+
+  // Sink ring: a cool halo peaking at ringRadius.
+  const ring = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, Math.max(sinkOuter, 1));
+  const ringStop = clamp((t.ringRadius * camera.scale) / Math.max(sinkOuter, 1), 0.01, 0.99);
+  ring.addColorStop(0, 'rgba(70, 120, 190, 0)');
+  ring.addColorStop(ringStop * 0.55, 'rgba(70, 120, 190, 0.03)');
+  ring.addColorStop(ringStop, 'rgba(74, 126, 200, 0.10)');
+  ring.addColorStop(1, 'rgba(70, 120, 190, 0)');
+  ctx.fillStyle = ring;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, sinkOuter, 0, TWO_PI);
+  ctx.fill();
+
+  // Lift core: warm, additive so it reads as glow rather than paint.
+  ctx.globalCompositeOperation = 'lighter';
+  const core = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, Math.max(coreOuter, 1));
+  core.addColorStop(0, 'rgba(245, 165, 36, 0.17)');
+  core.addColorStop(0.45, 'rgba(232, 140, 40, 0.07)');
+  core.addColorStop(1, 'rgba(220, 120, 40, 0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, coreOuter, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------ ground track */
+
+/** Colour for a climb rate: green through grey to red. */
+function climbColour(w, alpha) {
+  if (w >= 0) {
+    const k = clamp(w / 2.5, 0, 1);
+    const r = Math.round(120 - 46 * k);
+    const g = Math.round(160 + 62 * k);
+    const b = Math.round(150 - 22 * k);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  const k = clamp(-w / 2.5, 0, 1);
+  const r = Math.round(120 + 128 * k);
+  const g = Math.round(160 - 47 * k);
+  const b = Math.round(150 - 37 * k);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/**
+ * The ground track, coloured by the climb rate actually experienced. This is
+ * the same picture a modern thermal assistant draws, and it is the fastest way
+ * to see that your circle is offset from the core.
+ */
+function drawTrace() {
+  if (trace.length < 2) return;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (let i = 1; i < trace.length; i++) {
+    const a = trace[i - 1];
+    const b = trace[i];
+    const age = i / trace.length;          // 0 = oldest, 1 = newest
+    const alpha = 0.10 + 0.75 * age * age;
+
+    const p1 = worldToScreen(a.x, a.y);
+    const p2 = worldToScreen(b.x, b.y);
+
+    ctx.strokeStyle = climbColour(b.w, alpha);
+    ctx.lineWidth = 1.6 + 2.2 * age;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/** Dashed circle showing where the current bank angle will take the glider. */
+function drawTurnCircle() {
+  if (Math.abs(glider.bank) < 3 * DEG) return;
+
+  const r = turnRadius(glider.bank);
+  if (!isFinite(r) || r > 1200) return;
+
+  const side = Math.sign(glider.bank);
+  const cx = glider.x + side * r * Math.cos(glider.heading);
+  const cy = glider.y - side * r * Math.sin(glider.heading);
+  const c = worldToScreen(cx, cy);
+
+  ctx.save();
+  ctx.setLineDash([4, 7]);
+  ctx.strokeStyle = 'rgba(160, 190, 220, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, r * camera.scale, 0, TWO_PI);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* ----------------------------------------------------------------- glider */
+
+/**
+ * Top-down LS-1f: slim pod-and-boom fuselage, a long 15 m Standard Class wing
+ * and a T-tail. Drawn at a fixed pixel size rather than to scale — at the map
+ * scale used here a real 15 m span would be about a dozen pixels wide.
+ *
+ * The span is foreshortened by cos(bank), which is what a banked wing actually
+ * looks like from directly above.
+ */
+function drawGlider() {
+  const s = worldToScreen(glider.x, glider.y);
+  const span = 46;                      // px, wingtip to wingtip at zero bank
+  const half = span / 2;
+  const squash = Math.cos(glider.bank); // top-down foreshortening
+
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(glider.heading);           // local -y is the nose
+
+  // Soft drop shadow so the glider separates from the trace underneath.
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+
+  ctx.scale(squash, 1);                 // wings foreshorten, fuselage does not
+
+  // --- wing -----------------------------------------------------------
+  const rootLE = -3.2, rootTE = 4.0;    // chord at the root (px, +y = aft)
+  const tipLE = -1.0, tipTE = 1.0;      // chord at the tip
+  ctx.fillStyle = '#e8eef6';
+  ctx.beginPath();
+  ctx.moveTo(-half, tipLE);
+  ctx.lineTo(-2.6, rootLE);
+  ctx.lineTo(2.6, rootLE);
+  ctx.lineTo(half, tipLE);
+  ctx.lineTo(half, tipTE);
+  ctx.lineTo(2.6, rootTE);
+  ctx.lineTo(-2.6, rootTE);
+  ctx.lineTo(-half, tipTE);
+  ctx.closePath();
+  ctx.fill();
+
+  // --- tailplane (T-tail, sitting on top of the fin) --------------------
+  const tailSpan = span * 0.20;
+  ctx.beginPath();
+  ctx.moveTo(-tailSpan, 17.5);
+  ctx.lineTo(tailSpan, 17.5);
+  ctx.lineTo(tailSpan, 21.0);
+  ctx.lineTo(-tailSpan, 21.0);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.scale(1 / squash, 1);             // back to unsquashed for the fuselage
+
+  // --- fuselage ---------------------------------------------------------
+  ctx.beginPath();
+  ctx.moveTo(0, -14);                   // nose
+  ctx.quadraticCurveTo(3.4, -9, 3.4, -2);
+  ctx.quadraticCurveTo(3.4, 6, 1.5, 13);
+  ctx.lineTo(1.3, 21);                  // fin trailing edge
+  ctx.lineTo(-1.3, 21);
+  ctx.lineTo(-1.5, 13);
+  ctx.quadraticCurveTo(-3.4, 6, -3.4, -2);
+  ctx.quadraticCurveTo(-3.4, -9, 0, -14);
+  ctx.closePath();
+  ctx.fillStyle = '#f4f8fd';
+  ctx.fill();
+
+  ctx.shadowColor = 'transparent';
+
+  // --- canopy -----------------------------------------------------------
+  ctx.beginPath();
+  ctx.ellipse(0, -6.2, 2.3, 5.0, 0, 0, TWO_PI);
+  ctx.fillStyle = 'rgba(70, 120, 170, 0.85)';
+  ctx.fill();
+
+  // --- wingtip marks, so the direction of bank is readable ---------------
+  ctx.scale(squash, 1);
+  ctx.fillStyle = glider.bank > 0 ? 'rgba(74, 222, 128, 0.9)' : 'rgba(120, 150, 185, 0.5)';
+  ctx.fillRect(half - 4, tipLE, 4, tipTE - tipLE);
+  ctx.fillStyle = glider.bank < 0 ? 'rgba(74, 222, 128, 0.9)' : 'rgba(120, 150, 185, 0.5)';
+  ctx.fillRect(-half, tipLE, 4, tipTE - tipLE);
+
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------------- chrome */
+
+/** North arrow and a scale bar in the corner. */
+function drawChrome() {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(160, 190, 220, 0.35)';
+  ctx.fillStyle = 'rgba(160, 190, 220, 0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.font = '10px ui-monospace, monospace';
+
+  // North arrow (the view is north-up, which keeps circles readable).
+  const nx = viewWidth - 32;
+  const ny = 34;
+  ctx.beginPath();
+  ctx.moveTo(nx, ny + 12);
+  ctx.lineTo(nx, ny - 12);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(nx, ny - 14);
+  ctx.lineTo(nx - 4, ny - 6);
+  ctx.lineTo(nx + 4, ny - 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.fillText('N', nx, ny + 24);
+
+  // Scale bar.
+  const metres = 100;
+  const px = metres * camera.scale;
+  const bx = 18;
+  const by = viewHeight - 22;
+  ctx.beginPath();
+  ctx.moveTo(bx, by);
+  ctx.lineTo(bx + px, by);
+  ctx.moveTo(bx, by - 4);
+  ctx.lineTo(bx, by + 4);
+  ctx.moveTo(bx + px, by - 4);
+  ctx.lineTo(bx + px, by + 4);
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillText(`${metres} m`, bx, by - 8);
+
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------------ render */
 
 function render() {
   ctx.clearRect(0, 0, viewWidth, viewHeight);
 
-  const p = worldToScreen(glider.x, glider.y);
-  ctx.fillStyle = '#dce5f0';
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, 4, 0, TWO_PI);
-  ctx.fill();
+  drawGrid();
+
+  if (!options.blind) {
+    drawThermalField();
+    drawParticles();
+  }
+
+  drawTrace();
+  drawTurnCircle();
+  drawGlider();
+  drawChrome();
 }
 
 /* --------------------------------------------------------------- main loop */
@@ -366,11 +710,13 @@ function frame(now) {
   }
 
   updateCamera(dt);
+  updateParticles(dt);
   render();
 
   requestAnimationFrame(frame);
 }
 
 resizeCanvas();
+initParticles();
 resetRound();
 requestAnimationFrame(frame);
