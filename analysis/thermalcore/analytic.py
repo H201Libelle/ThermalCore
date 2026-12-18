@@ -162,3 +162,44 @@ def vario_only_table(omega: float, taus, dead_times) -> list[dict]:
             rows.append({"tau": tau, "Td": td, "gain": abs(h), "dpsi_deg": dpsi / DEG,
                          "effective": abs(h) * math.cos(dpsi)})
     return rows
+
+
+# ----------------------------------------------------- frozen turbulence
+def first_harmonic_var(sigma: float, length: float, radius: float, covariance: str = "gaussian",
+                       n: int = 4096) -> float:
+    """E|a1|^2 of a frozen random field sampled round a circle of radius R.
+
+    a1 is the complex first-harmonic amplitude, (1/pi) * integral of u(theta) e^{-i theta}.
+    For a homogeneous field with covariance C(r):
+        E|a1|^2 = (2/pi) * integral_0^{2pi} C(2R sin(D/2)) cos(D) dD
+    which for C = sigma^2 exp(-r^2/2L^2) is 4 sigma^2 e^{-a} I1(a), a = R^2/L^2.
+    """
+    d = np.linspace(0.0, 2 * math.pi, n, endpoint=False)
+    r = 2 * radius * np.abs(np.sin(d / 2))
+    if covariance == "gaussian":
+        c = sigma ** 2 * np.exp(-r ** 2 / (2 * length ** 2))
+    elif covariance == "exponential":
+        c = sigma ** 2 * np.exp(-r / length)
+    else:
+        raise ValueError(covariance)
+    return float((2 / math.pi) * np.mean(c * np.cos(d)) * 2 * math.pi)
+
+
+def frozen_offset(thermal: dict, glider: dict, turbulence: dict, pilot: dict) -> dict:
+    """Equilibrium circle offset caused by a frozen field (first-harmonic theory).
+
+    A centring law that nulls the first harmonic of the climb round the circle
+    settles where G d* = a1: the thermal's own first harmonic cancels the
+    field's. Lag does not move this fixed point (it rotates the correction,
+    and Rot(dpsi) * 0 = 0); it only changes how fast, or whether, it is reached.
+    d* is a 2-D Gaussian vector, so |d*| is Rayleigh with
+        rms = sqrt(E|a1|^2) / G,   median = rms * sqrt(ln 2).
+    """
+    gd = derive_glider(glider)
+    ts = turn(gd, pilot["bank_nominal_deg"] * DEG)
+    G = lift_gradient(thermal, ts["R"])
+    var = first_harmonic_var(turbulence["field_sigma_ms"], turbulence["field_length_m"], ts["R"],
+                             turbulence["field_covariance"])
+    rms = math.sqrt(var) / G
+    return {"R": ts["R"], "G": G, "a1_rms": math.sqrt(var), "offset_rms": rms,
+            "offset_median": rms * math.sqrt(math.log(2))}

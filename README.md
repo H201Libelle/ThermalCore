@@ -24,6 +24,7 @@ three ways, all built on one shared model:
 | `analysis/results/` | Output of the first lag sweep (figures, CSV, summary) |
 | `web/` | The game: `index.html`, `main.js`, `style.css`, `src/physics.js` (port of the model), `src/params.js` (generated) |
 | `testdata/golden/` | Reference trajectories that the JS port must reproduce |
+| `testdata/logs/` | A flight log written by the game's own log code, replayed by the Python tests |
 
 The Python package is the reference. `web/src/physics.js` follows the same
 step order line for line, and `node --test "web/test/*.test.js"` replays the golden
@@ -44,8 +45,12 @@ name in `spec/params`.
 ```bash
 cd analysis
 pip install -e ".[plots,test]"
-python scripts/sweep_lag.py          # ~5 s, writes analysis/results/
-python -m pytest                     # model, theory, golden, schema tests
+python scripts/sweep_lag.py          # ~10 s, writes analysis/results/
+python scripts/sweep_frozen.py       # ~1 min, frozen-turbulence study
+python -m pytest                     # model, theory, golden, log, schema tests
+
+# one of your own flights (key E in the game):
+python scripts/analyse_flight.py path/to/thermalcore_<vario>_seed<seed>.json --png flight.png
 ```
 
 **After editing anything in `spec/params`**, regenerate the browser copy and
@@ -54,6 +59,7 @@ the golden vectors, then run both test suites:
 ```bash
 python analysis/scripts/sync_params.py
 python analysis/scripts/make_golden.py
+node web/test/make_fixture_log.js
 node --test "web/test/*.test.js" && (cd analysis && python -m pytest)
 ```
 
@@ -74,6 +80,14 @@ starting 60 m off-centre):
 - Without total-energy compensation, the pilot's own speed changes feed back
   into the vario. The model pilot then gets stuck cycling bank between about
   22° and 59°.
+- **Frozen turbulence** (structure fixed in space, crossed on every lap)
+  sets where the pilot ends up. The circle settles where the field's first
+  harmonic cancels the thermal's: a median offset of 10 m at σ = 0.3 m/s
+  and 20 m at σ = 0.6 m/s (L = 40 m), whatever the lag. The theory predicts
+  it within 16 %. At that point the climb is as good as centred on the true
+  core. With short-scale structure (L = 25 m), a vario with no lag makes the
+  bank jitter and loses 0.08–0.14 m/s; τ ≈ 1–2 s is better. That is the lag
+  optimum, and it comes from the air, not from sensor noise.
 
 Pilot parameters, the turbulence levels and the vario presets are
 assumptions, not measurements. See the **[assume]** marks in `spec/model.md`.
@@ -97,7 +111,7 @@ thermal, which is about **120 m** over a full round. Realistically, the first
 | <kbd>Space</kbd> | Launch, or fly again after a round |
 | <kbd>R</kbd> | Restart with a new starting position |
 | <kbd>V</kbd> | Next variometer preset (between rounds) |
-| <kbd>T</kbd> | Next turbulence level (between rounds) |
+| <kbd>T</kbd> | Next turbulence level (between rounds): `calm`, `moderate`, `rough`, `frozen_light`, `frozen_strong`, `none` |
 | <kbd>E</kbd> | Export the flight log as JSON |
 | <kbd>M</kbd> | Mute or unmute the audio vario |
 | <kbd>B</kbd> | Blind mode — hide the thermal entirely and fly on instruments |
@@ -129,10 +143,20 @@ silent band is what makes entering lift audible without looking down.
 ### Flight log
 
 <kbd>E</kbd> downloads `thermalcore_<vario>_seed<seed>.json` (format
-`thermalcore-flight-log` v1). It holds the seed, the full parameter set and
-10 Hz samples of position, height, bank, heading, airspeed, air-mass
-vertical speed, true TE climb, vario reading and roll input. With the seed, the
-flight can be replayed exactly in Python.
+`thermalcore-flight-log` v2). It holds:
+
+- the seed and the full parameter set;
+- the launch state and every change of roll command, with its step number;
+- 10 Hz samples of position, height, bank, heading, airspeed, air-mass
+  vertical speed, true TE climb, vario reading and roll input.
+
+`analysis/scripts/analyse_flight.py` re-flies it exactly at 120 Hz with the
+Python model. It then reports the climb ratio, time to centre and residual
+offset, plus a first fit of the Reichmann law to how you used the needle.
+
+The `frozen_*` turbulence levels add a lift pattern that is fixed in space
+and invisible on the map. You meet the same bumps on every lap, as in a
+real thermal.
 
 ### Reading the display
 

@@ -22,6 +22,7 @@
   const STREAM_TURBULENCE = 1;
   const STREAM_VARIO_NOISE = 2;
   const STREAM_START = 3;
+  const STREAM_FIELD = 4;
 
   /* ------------------------------------------------------------- random */
 
@@ -57,6 +58,38 @@
     const d = Math.sqrt(r2) - th.ring_radius_m;
     const ring = th.ring_strength_ms * Math.exp(-(d * d) / (2 * th.ring_sigma_m * th.ring_sigma_m));
     return core - ring;
+  }
+
+  /* ------------------------------------------------- frozen turbulence */
+
+  /** Random Fourier modes from stream STREAM_FIELD; same draws as model.make_field. */
+  function makeField(turb, seed) {
+    const m = turb.field_modes | 0;
+    const L = turb.field_length_m;
+    const cov = turb.field_covariance;
+    if (cov !== 'gaussian' && cov !== 'exponential') throw new Error(`unknown field_covariance ${cov}`);
+    const r = makeRng(streamSeed(seed, STREAM_FIELD));
+    const kx = new Float64Array(m);
+    const ky = new Float64Array(m);
+    const ph = new Float64Array(m);
+    for (let i = 0; i < m; i++) {
+      const gx = r.normal();
+      const gy = r.normal();
+      let scale = 1 / L;
+      if (cov === 'exponential') scale /= Math.abs(r.normal());
+      kx[i] = gx * scale;
+      ky[i] = gy * scale;
+      ph[i] = TWO_PI * r.uniform();
+    }
+    const amp = m > 0 ? turb.field_sigma_ms * Math.sqrt(2 / m) : 0;
+    return { kx, ky, ph, amp };
+  }
+
+  function fieldW(field, x, y) {
+    if (field.amp === 0) return 0;
+    let s = 0;
+    for (let i = 0; i < field.kx.length; i++) s += Math.cos(field.kx[i] * x + field.ky[i] * y + field.ph[i]);
+    return field.amp * s;
   }
 
   /* -------------------------------------------------------------- glider */
@@ -141,8 +174,9 @@
     const f = {
       params, gd, dt, seed: seed >>> 0,
       thermal: params.thermal,
-      turbSigma: params.turbulence.sigma_ms,
-      turbLen: params.turbulence.length_m,
+      turbSigma: params.turbulence.path_sigma_ms,
+      turbLen: params.turbulence.path_length_m,
+      field: makeField(params.turbulence, seed >>> 0),
       nd: steps.nd,
       mSamp: steps.m,
       alpha1: v.tau_s > 0 ? 1 - Math.exp(-dt / v.tau_s) : 1,
@@ -153,7 +187,7 @@
       rngNoise: makeRng(streamSeed(seed, STREAM_VARIO_NOISE)),
       buf: new Float64Array(steps.nd + 1),
       // state
-      x: 0, y: 0, chi: 0, phi: 0, v: 0, h: 0, u: 0,
+      x: 0, y: 0, chi: 0, phi: 0, v: 0, h: 0, u: 0, u_field: 0,
       w_air: 0, w_s: 0, w_te: 0, s_in: 0,
       held: 0, y1: 0, y2: 0, y2dot: 0, display: 0,
       k: 0, t: 0
@@ -180,7 +214,8 @@
     f.h = h;
     f.v = speedOf(f.gd, f.phi);
     f.u = f.turbSigma * f.rngTurb.normal();
-    f.w_air = thermalW(f.thermal, f.x, f.y) + f.u;
+    f.u_field = fieldW(f.field, f.x, f.y);
+    f.w_air = thermalW(f.thermal, f.x, f.y) + f.u + f.u_field;
     f.w_s = sinkOf(f.gd, f.v, f.phi);
     f.w_te = f.w_air - f.w_s;
     f.s_in = f.w_te;
@@ -215,8 +250,9 @@
     // 5. turbulence: Gauss-Markov in distance flown
     const a = Math.exp(-f.v * dt / f.turbLen);
     f.u = a * f.u + f.turbSigma * Math.sqrt(1 - a * a) * f.rngTurb.normal();
-    // 6.-8. air, sink, energy
-    f.w_air = thermalW(f.thermal, f.x, f.y) + f.u;
+    // 6.-8. air (thermal + path turbulence + frozen field), sink, energy
+    f.u_field = fieldW(f.field, f.x, f.y);
+    f.w_air = thermalW(f.thermal, f.x, f.y) + f.u + f.u_field;
     f.w_s = sinkOf(gd, f.v, f.phi);
     const dek = (f.v * f.v - vOld * vOld) / (2 * G0);
     f.h += (f.w_air - f.w_s) * dt - dek;
@@ -246,9 +282,61 @@
     f.t = f.k * dt;
   }
 
+  /**
+   * Launch geometry of a sandbox round, from stream STREAM_START: a point
+   * `offset` metres from the core on a random bearing, pointing back at the
+   * core within +/-40 deg, wings level. Mirrored by sim.game_start in Python.
+   */
+  function gameStart(f, seed, offset, altitude) {
+    const th = f.thermal;
+    const r = makeRng(streamSeed(seed, STREAM_START));
+    const bearing = r.uniform() * TWO_PI;
+    const off = (r.uniform() - 0.5) * 80 * DEG;
+    const x = th.centre_m[0] + Math.sin(bearing) * offset;
+    const y = th.centre_m[1] + Math.cos(bearing) * offset;
+    reset(f, x, y, bearing + Math.PI + off, 0, altitude, 0);
+    return { x, y, chi: f.chi, phi: 0, h: altitude };
+  }
+
+  /* ---------------------------------------------------------- flight log */
+
+  const LOG_FIELDS = ['t_s', 'x_m', 'y_m', 'h_m', 'bank_deg', 'heading_deg', 'tas_ms',
+                      'w_air_ms', 'w_te_ms', 'vario_ms', 'roll_input'];
+
+  /** One flight-log sample (rounded as stored). */
+  function logRow(f, command) {
+    return [
+      +f.t.toFixed(4), +f.x.toFixed(3), +f.y.toFixed(3), +f.h.toFixed(3),
+      +(f.phi / DEG).toFixed(3), +(f.chi / DEG).toFixed(3), +f.v.toFixed(3),
+      +f.w_air.toFixed(4), +f.w_te.toFixed(4), +f.display.toFixed(4), command
+    ];
+  }
+
+  /** The exported document, format thermalcore-flight-log v2. */
+  function logDocument(o) {
+    return {
+      format: 'thermalcore-flight-log',
+      version: 2,
+      exported: o.exported,
+      seed: o.flight.seed,
+      dt: o.flight.dt,
+      log_interval_s: o.logInterval,
+      params: o.flight.params,
+      round: o.round,
+      // Exact replay: start state, then roll command c (-1/0/+1) from step k on,
+      // p_cmd = c * roll_rate_max, for `steps` steps of dt (analysis/thermalcore/flightlog.py).
+      start: o.start,
+      start_offset_m: o.startOffset,
+      steps: o.flight.k,
+      roll_events: o.rollEvents.slice(),
+      fields: LOG_FIELDS.slice(),
+      samples: o.samples
+    };
+  }
+
   const TCPhysics = {
-    G0, DEG, TWO_PI, STREAM_TURBULENCE, STREAM_VARIO_NOISE, STREAM_START,
-    streamSeed, makeRng, thermalW, fitPolar, deriveGlider, speedOf, sinkOf,
+    G0, DEG, TWO_PI, STREAM_TURBULENCE, STREAM_VARIO_NOISE, STREAM_START, STREAM_FIELD,
+    streamSeed, makeRng, thermalW, makeField, fieldW, gameStart, LOG_FIELDS, logRow, logDocument, fitPolar, deriveGlider, speedOf, sinkOf,
     turnRate, turnRadius, varioSteps, createFlight, reset, step
   };
 

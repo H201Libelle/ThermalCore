@@ -15,6 +15,7 @@ U32 = np.uint32
 STREAM_TURBULENCE = 1
 STREAM_VARIO_NOISE = 2
 STREAM_START = 3
+STREAM_FIELD = 4
 
 
 def stream_seed(seed, stream: int) -> np.ndarray:

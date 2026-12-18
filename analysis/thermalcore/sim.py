@@ -83,3 +83,16 @@ def centring_run(configs: list[Config], pilots: list[dict], *, dt: float = 1 / 6
     return CentringResult(t=out["t"], d=np.hypot(cx, cy), cx=cx, cy=cy, h=out["h"], phi=out["phi"],
                           display=out["display"], w_te=out["w_te"], w_centred=w_centred,
                           turn_period=turn_period, dt_record=every * dt)
+
+
+def game_start(fl: Flight, seeds, offset: float = 190.0, altitude: float = 1000.0) -> dict:
+    """Sandbox launch geometry (mirror of TCPhysics.gameStart): wings level, offset m from the core."""
+    st = np.concatenate([rng.stream_seed(s, rng.STREAM_START) for s in np.atleast_1d(seeds)])
+    bearing = 2 * math.pi * rng.uniform(st)
+    off = (rng.uniform(st) - 0.5) * 80 * math.pi / 180
+    cx = np.array([th["centre_m"][0] for th in fl.thermals])
+    cy = np.array([th["centre_m"][1] for th in fl.thermals])
+    x = cx + np.sin(bearing) * offset
+    y = cy + np.cos(bearing) * offset
+    fl.reset(x, y, bearing + math.pi + off, 0.0, h=altitude, vario_init=0.0)
+    return {"x": x, "y": y, "chi": fl.chi.copy(), "phi": np.zeros(fl.n), "h": np.full(fl.n, altitude)}

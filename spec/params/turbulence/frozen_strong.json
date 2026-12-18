@@ -1,0 +1,11 @@
+{
+  "id": "frozen_strong",
+  "name": "Frozen field 0.6 m/s, L 40 m",
+  "path_sigma_ms": 0.15,
+  "path_length_m": 30,
+  "field_sigma_ms": 0.6,
+  "field_length_m": 40,
+  "field_covariance": "gaussian",
+  "field_modes": 64,
+  "notes": "Spatially frozen random field (random Fourier modes, fixed for the whole flight, re-sampled on every lap) plus a weaker along-path Gauss-Markov component. Illustrative levels, not fitted to measurements."
+}

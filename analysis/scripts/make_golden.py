@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from thermalcore import Config, Flight, load  # noqa: E402
 from thermalcore.params import DEG, REPO  # noqa: E402
 
-FIELDS = ["t", "x", "y", "chi", "phi", "v", "h", "u", "w_air", "w_s", "w_te", "s_in", "display"]
+FIELDS = ["t", "x", "y", "chi", "phi", "v", "h", "u", "u_field", "w_air", "w_s", "w_te", "s_in", "display"]
 
 # (start time s, roll-rate command deg/s)
 PROFILE = [[0.0, 30.0], [1.5, 0.0], [8.0, -20.0], [9.0, 0.0], [12.0, 35.0], [13.0, 0.0],
@@ -35,6 +35,13 @@ CASES = [
     dict(name="uncompensated_slow", thermal="mvp_gauss_ring", glider="ls1f_360kg",
          turbulence="calm", vario="uncompensated_tau1", seed=123456789,
          init=dict(x=0.0, y=190.0, chi_deg=180.0, phi_deg=0.0, h=1000.0, vario_init=0.0)),
+    dict(name="frozen_field_gaussian", thermal="mvp_gauss_ring", glider="ls1f_360kg",
+         turbulence="frozen_strong", vario="fast_digital", seed=31337,
+         init=dict(x=40.0, y=-120.0, chi_deg=75.0, phi_deg=10.0, h=900.0, vario_init=None)),
+    dict(name="frozen_field_exponential", thermal="mvp_gauss_ring", glider="ls1f_360kg",
+         turbulence="frozen_light", vario="mvp_tau1p5", seed=99,
+         turbulence_override=dict(field_covariance="exponential", field_modes=48, path_sigma_ms=0.0),
+         init=dict(x=-150.0, y=-150.0, chi_deg=45.0, phi_deg=0.0, h=1000.0, vario_init=0.0)),
     dict(name="constant_v_slow_td1", thermal="gauss_only", glider="ls1f_360kg",
          turbulence="none", vario="slow_tau3_td1", seed=1, glider_override=dict(speed_mode="constant_v"),
          init=dict(x=100.0, y=0.0, chi_deg=0.0, phi_deg=-30.0, h=800.0, vario_init=0.0)),
@@ -57,6 +64,7 @@ def run(case):
     th, gl = load("thermal", case["thermal"]), load("glider", case["glider"])
     gl.update(case.get("glider_override", {}))
     tu, va = load("turbulence", case["turbulence"]), load("vario", case["vario"])
+    tu.update(case.get("turbulence_override", {}))
     fl = Flight([Config(th, gl, tu, va, seed=case["seed"])], DT)
     ini = case["init"]
     fl.reset(ini["x"], ini["y"], ini["chi_deg"] * DEG, ini["phi_deg"] * DEG, ini["h"], ini["vario_init"])

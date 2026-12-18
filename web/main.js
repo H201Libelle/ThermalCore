@@ -27,7 +27,7 @@ const CFG = {
   presets: {
     thermal: 'mvp_gauss_ring',
     glider: 'ls1f_360kg',
-    turbulence: ['calm', 'moderate', 'rough', 'none'],
+    turbulence: ['calm', 'moderate', 'rough', 'frozen_light', 'frozen_strong', 'none'],
     vario: ['mvp_tau1p5', 'fast_digital', 'classic_needle', 'slow_tau3_td1', 'uncompensated_tau1', 'ideal'],
   },
 
@@ -160,6 +160,9 @@ let traceTimer = 0;
 
 const flightLog = [];      // samples for export: see exportLog()
 let logTimer = 0;
+const rollEvents = [];     // [step index, roll command -1/0/+1] whenever the command changes
+let lastCommand = 0;
+let launch = null;         // start state returned by TCPhysics.gameStart
 
 const input = { left: false, right: false };
 
@@ -179,13 +182,7 @@ function resetRound() {
 
   // Start geometry comes from its own seeded stream, so a seed always gives
   // the same launch whatever vario or turbulence is selected.
-  const start = PHYS.makeRng(PHYS.streamSeed(round.seed, PHYS.STREAM_START));
-  const bearing = start.uniform() * TWO_PI;
-  const offset = (start.uniform() - 0.5) * 80 * DEG;   // up to 40 deg off the core
-  const r = CFG.round.startOffset;
-  const x = CFG.thermal.x + Math.sin(bearing) * r;
-  const y = CFG.thermal.y + Math.cos(bearing) * r;
-  PHYS.reset(flight, x, y, bearing + Math.PI + offset, 0, CFG.round.startAltitude, 0);
+  launch = PHYS.gameStart(flight, round.seed, CFG.round.startOffset, CFG.round.startAltitude);
   syncGlider();
 
   round.phase = 'ready';
@@ -199,6 +196,8 @@ function resetRound() {
   traceTimer = 0;
   flightLog.length = 0;
   logTimer = 0;
+  rollEvents.length = 0;
+  lastCommand = 0;
 
   camera.x = glider.x;
   camera.y = glider.y;
@@ -212,35 +211,31 @@ function resetRound() {
 function stepPhysics(dt) {
   // The glider holds whatever bank it is left at; the keys command roll rate.
   const command = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  if (command !== lastCommand) {
+    rollEvents.push([flight.k, command]);   // applied from this step on
+    lastCommand = command;
+  }
   PHYS.step(flight, command * flight.gd.roll_rate_max);
   syncGlider();
 }
 
 function logSample() {
-  flightLog.push([
-    +flight.t.toFixed(4), +flight.x.toFixed(3), +flight.y.toFixed(3), +flight.h.toFixed(3),
-    +(flight.phi / DEG).toFixed(3), +(flight.chi / DEG).toFixed(3), +flight.v.toFixed(3),
-    +flight.w_air.toFixed(4), +flight.w_te.toFixed(4), +flight.display.toFixed(4),
-    (input.left ? -1 : 0) + (input.right ? 1 : 0)
-  ]);
+  flightLog.push(PHYS.logRow(flight, (input.left ? -1 : 0) + (input.right ? 1 : 0)));
 }
 
 /** Download the flight as JSON: everything needed to replay or score it in Python. */
 function exportLog() {
   if (!flight || flightLog.length === 0) return;
-  const doc = {
-    format: 'thermalcore-flight-log',
-    version: 1,
+  const doc = PHYS.logDocument({
     exported: new Date().toISOString(),
-    seed: round.seed,
-    dt: CFG.physics.step,
-    log_interval_s: CFG.log.sampleInterval,
-    params: currentParams(),
+    flight,
+    logInterval: CFG.log.sampleInterval,
     round: { duration_s: CFG.round.duration, elapsed_s: round.elapsed, phase: round.phase },
-    fields: ['t_s', 'x_m', 'y_m', 'h_m', 'bank_deg', 'heading_deg', 'tas_ms',
-             'w_air_ms', 'w_te_ms', 'vario_ms', 'roll_input'],
+    start: launch,
+    startOffset: CFG.round.startOffset,
+    rollEvents,
     samples: flightLog
-  };
+  });
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

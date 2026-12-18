@@ -114,10 +114,51 @@ simulated offset fell far enough to measure.
 
 ## 8. What the theory does not cover
 
-- Noise. Disturbances far from ω barely move the circle centre, because the
-  average over a turn rejects them. Only noise near ω acts. That is why a
-  lag filter on the vario pays off only when the raw rate noise is large
-  (see the sweep).
+- Time-varying noise. Disturbances far from ω barely move the circle centre,
+  because the average over a turn rejects them. Only noise near ω acts. That
+  is why a lag filter on the vario pays off only when the raw rate noise is
+  large (see the sweep). Frozen spatial structure is different; see
+  section 9.
 - Large offsets (d comparable to R or σ_c), thermal entry, and the search phase.
 - Human perception: thresholds, the audio cadence acting as an extra sampler,
   and learned phase compensation. Phase 3 fits these from sandbox logs.
+
+## 9. Frozen turbulence: where the pilot settles
+
+Add a frozen field u_f(x, y) to the thermal. On a circle centred at c, its
+first harmonic is a vector a₁(c), with the same convention as the thermal's
+own first harmonic −G d. The centring law drives the total first harmonic to
+zero, so the circle settles at
+
+    G d* = a₁                                                      (first order)
+
+**Lag does not move this fixed point.** It multiplies the correction by
+|H| Rot(Δψ), and Rot(Δψ)·0 = 0. Lag only changes how fast the circle gets
+there, and whether it gets there at all (Δψ < 90°). For a homogeneous field
+with covariance C(r), sampled round a circle of radius R:
+
+    E|a₁|² = (2/π) ∫₀^{2π} C(2R sin(Δ/2)) cos Δ dΔ
+           = 4σ² e^{−a} I₁(a),   a = R²/L²   (Gaussian C)
+
+d* is a 2-D Gaussian vector, so |d*| has a Rayleigh distribution with
+rms √E|a₁|²/G and median rms·√(ln 2). For the defaults (R = 71.8 m,
+G = 0.022 s⁻¹, L = 40 m) the median is 10 m at σ = 0.3 m/s and 20 m at
+σ = 0.6 m/s, against 2–3 m with no field.
+
+The simulation (`analysis/results/summary_frozen.md`, fig. 4) agrees within
+16 % for L ≥ 40 m and τ ≤ 2 s, and within 10 % at L = 80 m. Two departures are informative:
+
+- **Short correlation length (L = 25 m) with a fast vario (τ = 0).** The
+  offset is 30–40 % above theory, and the climb is 0.08–0.14 m/s below that
+  of a circle centred on the true core. The field's higher harmonics (2ω,
+  3ω, …) reach the derivative pilot and make the bank jitter. A lag of
+  τ ≈ 1–2 s filters them out and brings both back towards theory. This is
+  the noise-versus-lag optimum, but it comes from spatial structure, not
+  from sensor noise.
+- **τ = 3 s.** The circle has not reached its fixed point within 240 s:
+  σ = 0.0065 s⁻¹ is too slow.
+
+The offset is not a loss in itself. At the fixed point the pilot is centred
+on the best local lift distribution. For L ≥ 40 m and τ ≥ 1 s the climb
+there is within 0.003 m/s of a circle centred on the true core, or better by
+up to 0.036 m/s.

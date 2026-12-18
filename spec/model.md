@@ -95,15 +95,29 @@ vario sees ḣ = w_TE − V V̇ / g.
 
 ## 5. Turbulence
 
-First-order Gauss–Markov process in distance flown (`gauss_markov_path`):
+Two independent components (`spec/params/turbulence`), both optional:
 
-    u_{k+1} = a u_k + σ √(1 − a²) ξ_k,   a = exp(−V Δt / L),   ξ ~ N(0, 1)
+**Path component.** First-order Gauss–Markov process in distance flown:
 
-Stationary start, u₀ = σ ξ₀. Levels in `spec/params/turbulence` are
-illustrative **[assume]**. Limitation: the air is not spatially frozen, so
-re-crossing the same air on the next lap is uncorrelated. Structure at the
-turn frequency is exactly what matters most for centring (section 9 of the
-theory note), so this is the first thing to improve.
+    u_{k+1} = a u_k + σ_p √(1 − a²) ξ_k,   a = exp(−V Δt / L_p),   ξ ~ N(0, 1)
+
+Stationary start, u₀ = σ_p ξ₀. It is not spatially frozen: crossing the same
+air on the next lap gives uncorrelated values.
+
+**Frozen field.** A random field fixed in space for the whole flight, built
+from M random Fourier modes:
+
+    u_f(x, y) = σ_f √(2/M) Σᵢ cos(k_{x,i} x + k_{y,i} y + φᵢ)
+
+- `gaussian` covariance: k ~ N(0, I/L_f²), giving C(r) = σ_f² exp(−r²/2L_f²).
+- `exponential` covariance: k = g / (L_f |s|), with g ~ N(0, I) and
+  s ~ N(0, 1) (a 2-D Cauchy distribution), giving C(r) = σ_f² exp(−r/L_f).
+
+Both are exact in the ensemble; any single realisation is approximate.
+The field is re-sampled on every lap, so it carries energy at the turn
+frequency and its harmonics, which is what interacts with centring (theory
+note, section 9). All levels are illustrative **[assume]**. A field that
+evolves in time (rising bubbles) is not modelled yet.
 
 ## 6. Variometer
 
@@ -129,8 +143,8 @@ Given roll-rate command p_cmd:
 2. V_old = V; V = speed(φ)
 3. ω = g tan φ / V; χ = (χ + ω Δt) mod 2π
 4. x += V sin χ Δt; y += V cos χ Δt
-5. a = exp(−V Δt/L); u = a u + σ √(1−a²) ξ_turb
-6. w_air = w_thermal(x, y) + u
+5. a = exp(−V Δt/L_p); u = a u + σ_p √(1−a²) ξ_turb
+6. w_air = w_thermal(x, y) + u + u_f(x, y)
 7. w_s = A V³ + B n² / V
 8. ΔE_k = (V² − V_old²)/2g; h += (w_air − w_s) Δt − ΔE_k; w_TE = w_air − w_s
 9. s = w_TE − (1 − k_TE) ΔE_k / Δt
@@ -139,7 +153,8 @@ Given roll-rate command p_cmd:
 
 Random numbers: mulberry32, one stream per purpose, stream state
 (seed · 0x9E3779B1 + k · 0x85EBCA77) mod 2³² with k = 1 turbulence,
-2 vario noise, 3 start geometry. Normal deviates by Box–Muller from two
+2 vario noise, 3 start geometry, 4 frozen field. The field's modes are drawn
+once at creation, in the order g_x, g_y, [s], φ for each mode. Normal deviates by Box–Muller from two
 consecutive uniforms, cosine branch only. A ξ is drawn on every step for
 turbulence (also when σ = 0) and at every sample instant for noise, so a
 seed gives the same streams whatever the parameter values.
@@ -168,13 +183,27 @@ From the instantaneous centre of curvature c = p + (V/ω)(cos χ, −sin χ):
 - decay rate σ = ln(0.7/0.3) / (t(0.3 d₀) − t(0.7 d₀)), and the precession
   rate of the offset bearing over the same window.
 
-Sandbox logs (`thermalcore-flight-log` v1, key E) carry seed, parameters and
-10 Hz samples so the same metrics can be computed for human flights.
+Sandbox logs (`thermalcore-flight-log`, key E). Version 2 carries:
+
+- the seed, Δt and every parameter;
+- the launch state, from `gameStart` (stream 3);
+- the number of steps flown;
+- the roll-command events [k, c], meaning command c ∈ {−1, 0, +1} applies from step k onwards;
+- 10 Hz samples.
+
+`analysis/thermalcore/flightlog.py` re-flies the log step by step and
+checks it against the samples. Agreement is at the rounding of the stored
+samples (5e-4). It then computes the same metrics as for the simulations,
+plus a first fit of the Reichmann law to the human's bank and vario data.
+Version 1 logs (no events) can be summarised but not replayed.
 
 ## 10. Validation
 
-- `testdata/golden/*.json`: four open-loop trajectories (both speed laws, all
-  vario features, three turbulence levels). `node --test "web/test/*.test.js"` replays
+- `testdata/golden/*.json`: six open-loop trajectories covering both speed
+  laws, all vario features, path turbulence and frozen fields with both
+  covariances.
+- `testdata/logs/fixture_v2.json`: a log written by the game's own log code
+  (`web/test/make_fixture_log.js`), which Python must replay exactly. `node --test "web/test/*.test.js"` replays
   them in JS and fails above 1e-7 absolute; the worst observed difference is 1.4e-12 m (altitude after 26 s).
 - `analysis/tests`: polar fit, mass scaling, energy balance, exact dead time,
   TE compensation, RNG values, golden reproducibility, params.js sync, and

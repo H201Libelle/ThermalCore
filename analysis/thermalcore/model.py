@@ -35,6 +35,44 @@ def thermal_w(th: dict, x, y):
     return core - ring
 
 
+def make_field(turb: dict, seed: int) -> dict:
+    """Spatially frozen turbulence: random Fourier modes drawn from stream STREAM_FIELD.
+
+    u(x, y) = sigma sqrt(2/M) sum_i cos(kx_i x + ky_i y + phase_i). With wave
+    vectors k ~ N(0, I/L^2) the covariance is sigma^2 exp(-r^2 / 2L^2)
+    ('gaussian'); with k = g / (L |s|), g ~ N(0, I), s ~ N(0, 1) (a 2-D Cauchy)
+    it is sigma^2 exp(-r/L) ('exponential'). Modes are drawn whatever sigma is,
+    so one seed gives the same field shape at every level.
+    """
+    m = int(turb["field_modes"])
+    length = turb["field_length_m"]
+    cov = turb["field_covariance"]
+    if cov not in ("gaussian", "exponential"):
+        raise ValueError(f"unknown field_covariance {cov!r}")
+    st = rng.stream_seed(seed, rng.STREAM_FIELD)
+    kx, ky, ph = np.zeros(m), np.zeros(m), np.zeros(m)
+    for i in range(m):
+        gx = float(rng.normal(st)[0])
+        gy = float(rng.normal(st)[0])
+        scale = 1.0 / length
+        if cov == "exponential":
+            scale /= abs(float(rng.normal(st)[0]))
+        kx[i], ky[i] = gx * scale, gy * scale
+        ph[i] = 2.0 * math.pi * float(rng.uniform(st)[0])
+    amp = turb["field_sigma_ms"] * math.sqrt(2.0 / m) if m > 0 else 0.0
+    return {"kx": kx, "ky": ky, "phase": ph, "amp": amp}
+
+
+def field_w(field: dict, x, y):
+    """Frozen-field vertical velocity at (x, y); x, y may be arrays of equal shape."""
+    x = np.asarray(x, float)
+    y = np.asarray(y, float)
+    if field["amp"] == 0.0 or field["kx"].size == 0:
+        return np.zeros_like(x)
+    arg = np.multiply.outer(x, field["kx"]) + np.multiply.outer(y, field["ky"]) + field["phase"]
+    return field["amp"] * np.cos(arg).sum(axis=-1)
+
+
 def thermal_profile(th: dict, r):
     """Radial profile w(r) of an axisymmetric thermal."""
     return thermal_w(th, th["centre_m"][0] + np.asarray(r, dtype=float), th["centre_m"][1])
@@ -75,8 +113,21 @@ class Flight:
         self.max_bank = _stack([gd["max_bank"] for gd in gds])
         self.p_max = _stack([gd["roll_rate_max"] for gd in gds])
 
-        self.turb_sigma = _stack([c.turbulence["sigma_ms"] for c in configs])
-        self.turb_len = _stack([c.turbulence["length_m"] for c in configs])
+        self.turb_sigma = _stack([c.turbulence["path_sigma_ms"] for c in configs])
+        self.turb_len = _stack([c.turbulence["path_length_m"] for c in configs])
+        # frozen field: (N, M) mode arrays; flights without a field get zero amplitude
+        fields = [make_field(c.turbulence, c.seed) for c in configs]
+        m = max(f["kx"].size for f in fields)
+        self.f_kx, self.f_ky, self.f_ph = np.zeros((n, m)), np.zeros((n, m)), np.zeros((n, m))
+        self.f_amp = np.zeros(n)
+        for i, f in enumerate(fields):
+            k = f["kx"].size
+            self.f_kx[i, :k], self.f_ky[i, :k], self.f_ph[i, :k] = f["kx"], f["ky"], f["phase"]
+            self.f_amp[i] = f["amp"]
+        self.f_mask = np.zeros((n, m), bool)
+        for i, f in enumerate(fields):
+            self.f_mask[i, :f["kx"].size] = True
+        self._has_field = bool(np.any(self.f_amp != 0.0))
 
         v = [c.vario for c in configs]
         steps = [vario_steps(vv, dt) for vv in v]
@@ -100,7 +151,7 @@ class Flight:
         self.buf_len = int(self.nd.max()) + 1
         z = np.zeros(n)
         self.x, self.y, self.chi, self.phi = z.copy(), z.copy(), z.copy(), z.copy()
-        self.v, self.h, self.u = z.copy(), z.copy(), z.copy()
+        self.v, self.h, self.u, self.u_field = z.copy(), z.copy(), z.copy(), z.copy()
         self.w_air, self.w_s, self.w_te, self.s_in = z.copy(), z.copy(), z.copy(), z.copy()
         self.held, self.y1, self.y2, self.y2dot, self.display = z.copy(), z.copy(), z.copy(), z.copy(), z.copy()
         self.buf = np.zeros((n, self.buf_len))
@@ -114,6 +165,13 @@ class Flight:
     def sink(self, v, phi):
         n = 1.0 / np.cos(phi)
         return self.A * v ** 3 + self.B * n * n / v
+
+    def field(self, x, y):
+        """Frozen-field component at each flight's own position."""
+        if not self._has_field:
+            return np.zeros(self.n)
+        arg = self.f_kx * x[:, None] + self.f_ky * y[:, None] + self.f_ph
+        return self.f_amp * np.where(self.f_mask, np.cos(arg), 0.0).sum(axis=1)
 
     def air(self, x, y):
         if self._same_thermal:
@@ -135,7 +193,8 @@ class Flight:
         self.h = np.broadcast_to(np.asarray(h, float), (n,)).copy()
         self.v = self.speed(self.phi)
         self.u = self.turb_sigma * rng.normal(self.rng_turb)
-        self.w_air = self.air(self.x, self.y) + self.u
+        self.u_field = self.field(self.x, self.y)
+        self.w_air = self.air(self.x, self.y) + self.u + self.u_field
         self.w_s = self.sink(self.v, self.phi)
         self.w_te = self.w_air - self.w_s
         self.s_in = self.w_te.copy()
@@ -168,11 +227,12 @@ class Flight:
         self.chi = np.mod(self.chi + omega * dt, TWO_PI)
         self.x = self.x + self.v * np.sin(self.chi) * dt
         self.y = self.y + self.v * np.cos(self.chi) * dt
-        # 5. turbulence: Gauss-Markov in distance flown
+        # 5. turbulence: Gauss-Markov in distance flown (+ frozen field in 6.)
         a = np.exp(-self.v * dt / self.turb_len)
         self.u = a * self.u + self.turb_sigma * np.sqrt(1.0 - a * a) * rng.normal(self.rng_turb)
-        # 6.-8. air, sink, energy
-        self.w_air = self.air(self.x, self.y) + self.u
+        # 6.-8. air (thermal + path turbulence + frozen field), sink, energy
+        self.u_field = self.field(self.x, self.y)
+        self.w_air = self.air(self.x, self.y) + self.u + self.u_field
         self.w_s = self.sink(self.v, self.phi)
         dek = (self.v * self.v - v_old * v_old) / (2.0 * G0)
         self.h = self.h + (self.w_air - self.w_s) * dt - dek
