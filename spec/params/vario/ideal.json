@@ -1,0 +1,15 @@
+{
+  "id": "ideal",
+  "name": "Ideal (no lag, no noise)",
+  "dead_time_s": 0.0,
+  "sample_rate_hz": 120,
+  "noise_sigma_ms": 0.0,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 0.0,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "notes": "Reference instrument: reads the true total-energy climb rate."
+}

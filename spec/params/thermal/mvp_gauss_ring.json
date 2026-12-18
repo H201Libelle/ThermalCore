@@ -1,0 +1,12 @@
+{
+  "id": "mvp_gauss_ring",
+  "name": "MVP: Gaussian core + Gaussian sink ring",
+  "model": "gauss_ring",
+  "centre_m": [0, 0],
+  "core_strength_ms": 3.0,
+  "core_sigma_m": 100,
+  "ring_strength_ms": 1.6,
+  "ring_radius_m": 240,
+  "ring_sigma_m": 85,
+  "notes": "Values carried over unchanged from the 2026-08 MVP. Illustrative, not fitted to measurements."
+}

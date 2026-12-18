@@ -1,0 +1,15 @@
+{
+  "id": "slow_tau3_td1",
+  "name": "Slow: tau 3 s + 1 s dead time",
+  "dead_time_s": 1.0,
+  "sample_rate_hz": 10,
+  "noise_sigma_ms": 0.02,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 3.0,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "notes": "Deliberately poor instrument for the lag study."
+}

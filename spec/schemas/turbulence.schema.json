@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thermalcore/turbulence.schema.json",
+  "title": "Turbulence (spec/model.md \u00a75)",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "model",
+    "sigma_ms",
+    "length_m"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "model": {
+      "enum": [
+        "gauss_markov_path"
+      ]
+    },
+    "sigma_ms": {
+      "type": "number",
+      "minimum": 0
+    },
+    "length_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  },
+  "additionalProperties": false
+}

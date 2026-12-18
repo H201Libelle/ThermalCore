@@ -1,0 +1,12 @@
+{
+  "id": "gauss_only",
+  "name": "Plain Gaussian core, no sink ring",
+  "model": "gauss_ring",
+  "centre_m": [0, 0],
+  "core_strength_ms": 3.0,
+  "core_sigma_m": 100,
+  "ring_strength_ms": 0.0,
+  "ring_radius_m": 240,
+  "ring_sigma_m": 85,
+  "notes": "Same core as mvp_gauss_ring with the ring switched off; matches the analytic w(r) = W0 exp(-(r/rc)^2) with rc = sqrt(2) * sigma."
+}

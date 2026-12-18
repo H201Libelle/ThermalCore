@@ -1,0 +1,15 @@
+{
+  "id": "reichmann_default",
+  "name": "Reichmann-type derivative pilot",
+  "model": "reichmann",
+  "turn_direction": "right",
+  "bank_nominal_deg": 45,
+  "bank_min_deg": 20,
+  "bank_max_deg": 60,
+  "gain_rad_per_ms2": 0.3,
+  "derivative_tau_s": 0.5,
+  "reaction_delay_s": 0.3,
+  "roll_tau_s": 0.5,
+  "uses": "vario",
+  "notes": "bank = nominal - gain * d(w_perceived)/dt: shallow when the reading improves, steepen when it gets worse. Gain, derivative filter, delay and roll lag are assumptions to be fitted to human logs in phase 3. uses = 'vario' or 'truth' (oracle upper bound)."
+}

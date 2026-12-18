@@ -1,0 +1,24 @@
+{
+  "id": "ls1f_360kg",
+  "name": "LS1-f at 360 kg",
+  "mass_kg": 360,
+  "wing_area_m2": 9.75,
+  "rho_kg_m3": 1.225,
+  "polar": {
+    "reference_mass_kg": 345,
+    "points": [
+      { "v_kmh": 100, "sink_ms": 0.75 },
+      { "v_kmh": 120, "sink_ms": 0.98 },
+      { "v_kmh": 150, "sink_ms": 1.60 }
+    ],
+    "source": "XCSoar src/Polar/PolarStore.cpp, entry 'LS-1f', marked 'from idaflieg'. Fitted here as w = A V^3 + B / V (parabolic drag polar). Thermalling speeds lie below the lowest point, so sink there is an extrapolation and is probably optimistic near CLmax."
+  },
+  "cl_max": 1.57,
+  "cl_max_source": "Derived, not measured: flight manual 2.3 gives the green-arc lower limit 80 km/h = 1.1 VS1 at max mass 390 kg and forward CG, so VS1 = 72.7 km/h and CLmax = 2 m g / (rho S VS1^2) = 1.57. Trimmed, forward-CG value.",
+  "speed_mode": "constant_cl",
+  "thermal_speed_margin": 1.15,
+  "airspeed_kmh": 90,
+  "max_bank_deg": 60,
+  "roll_rate_max_deg_s": 42,
+  "notes": "speed_mode constant_cl: the pilot holds V = margin * VS(n), so V = V1 sqrt(n). speed_mode constant_v: V = airspeed_kmh at every bank, bank limited by CLmax. thermal_speed_margin 1.15 is an assumption, not a measured pilot habit."
+}

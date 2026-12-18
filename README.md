@@ -1,23 +1,94 @@
 # ThermalCore
 
-A 2D, top-down thermal centring trainer. You fly an LS-1f, you have one control
-— bank angle — and you have 120 seconds to climb as high as you can.
+How much does a variometer's lag, dead time, noise and total-energy error cost
+a glider pilot trying to centre a thermal? ThermalCore attacks the question
+three ways, all built on one shared model:
 
-The point is not the score. The point is that your variometer is **late**. Every
-reading it gives you describes air the glider was in a second and a half ago, and
+1. **Theory**: a first-harmonic model of centring with a lagged instrument
+   ([spec/centring-theory.md](spec/centring-theory.md)).
+2. **Simulation**: a Python reference model that runs thousands of seeded
+   flights with a model pilot ([analysis/](analysis/)).
+3. **Sandbox**: a browser game where a human flies the same physics with a
+   choice of instruments, and every flight can be exported for analysis ([web/](web/)).
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `spec/model.md` | Equations, units, assumptions and the normative step order |
+| `spec/centring-theory.md` | Derivation of the centring rate with a lagged instrument |
+| `spec/params/` | Shared parameter files: thermal, glider, turbulence, vario, pilot |
+| `spec/schemas/` | JSON Schemas for the parameter files |
+| `analysis/thermalcore/` | Python reference model, pilot, simulation, metrics, theory |
+| `analysis/scripts/` | Sweeps, golden-vector generator, params sync |
+| `analysis/results/` | Output of the first lag sweep (figures, CSV, summary) |
+| `web/` | The game: `index.html`, `main.js`, `style.css`, `src/physics.js` (port of the model), `src/params.js` (generated) |
+| `testdata/golden/` | Reference trajectories that the JS port must reproduce |
+
+The Python package is the reference. `web/src/physics.js` follows the same
+step order line for line, and `node --test "web/test/*.test.js"` replays the golden
+trajectories through it. The worst observed difference is 1.4e-12 m.
+
+## Quick start
+
+**Game.** No build and no dependencies: open `web/index.html` in a browser, or
+serve the `web/` folder over HTTP (better for the audio). On Cloudflare Pages,
+set the build output directory to `web`.
+
+URL options: `?seed=123` fixes the seed for every round (same launch, same
+turbulence), `?vario=<id>` and `?turb=<id>` preselect presets by their file
+name in `spec/params`.
+
+**Analysis.**
+
+```bash
+cd analysis
+pip install -e ".[plots,test]"
+python scripts/sweep_lag.py          # ~5 s, writes analysis/results/
+python -m pytest                     # model, theory, golden, schema tests
+```
+
+**After editing anything in `spec/params`**, regenerate the browser copy and
+the golden vectors, then run both test suites:
+
+```bash
+python analysis/scripts/sync_params.py
+python analysis/scripts/make_golden.py
+node --test "web/test/*.test.js" && (cd analysis && python -m pytest)
+```
+
+## First results
+
+From `analysis/results/` (LS1-f at 360 kg, 45° bank, MVP thermal, model pilot
+starting 60 m off-centre):
+
+- The theory predicts the simulated centring rate to within about 10 %. The
+  offset decays at σ = λ₀|H| cos Δψ, where Δψ is the total phase lag of the
+  instrument and pilot at the turn frequency (17 s period).
+- Centring fails once Δψ reaches 90°: for example τ = 3 s with 1 s of dead
+  time, or τ = 4 s with 0.5 s.
+- A filter only pays off when the raw rate signal is very noisy. Out-of-band
+  noise is already averaged out by the circle itself. With 1–3 m/s of raw
+  noise per 20 Hz sample, τ ≈ 0.5–1.5 s is best; at lower noise, less lag is
+  always better.
+- Without total-energy compensation, the pilot's own speed changes feed back
+  into the vario. The model pilot then gets stuck cycling bank between about
+  22° and 59°.
+
+Pilot parameters, the turbulence levels and the vario presets are
+assumptions, not measurements. See the **[assume]** marks in `spec/model.md`.
+
+## The game
+
+You fly an LS-1f with one control, bank angle, and you have 120 seconds to
+climb as high as you can. The point is that your variometer is **late**:
 learning to fly the lift rather than the needle is the whole skill of centring.
 
-## Objective
+A perfectly centred circle at 45° climbs at about **1.0 m/s** in the default
+thermal, which is about **120 m** over a full round. Realistically, the first
+20–30 seconds go on finding and centring the core.
 
-Find the thermal, centre your circle on its core, and gain as much altitude as
-possible before the 120-second round expires.
-
-A perfectly centred circle climbs at about **0.9 m/s**, which is roughly **110 m**
-if you could hold it for the whole round. Realistically you will spend the first
-20–30 seconds finding and centring the core, so anything above **+60 m** is a
-good round and **+90 m** is an excellent one.
-
-## Controls
+### Controls
 
 | Key | Action |
 | --- | --- |
@@ -25,105 +96,45 @@ good round and **+90 m** is an excellent one.
 | <kbd>→</kbd> | Roll right / steepen a right turn |
 | <kbd>Space</kbd> | Launch, or fly again after a round |
 | <kbd>R</kbd> | Restart with a new starting position |
+| <kbd>V</kbd> | Next variometer preset (between rounds) |
+| <kbd>T</kbd> | Next turbulence level (between rounds) |
+| <kbd>E</kbd> | Export the flight log as JSON |
 | <kbd>M</kbd> | Mute or unmute the audio vario |
 | <kbd>B</kbd> | Blind mode — hide the thermal entirely and fly on instruments |
-| <kbd>L</kbd> | Overlay a second needle showing the *true*, unlagged climb rate |
+| <kbd>L</kbd> | Overlay a second needle showing the *true* total-energy climb rate |
 
 The glider holds whatever bank you leave it at, like a real one. Release both
-keys and it keeps circling; press the opposite key to roll back out.
+keys and it keeps circling; press the opposite key to roll back out. It flies
+at a fixed margin above the stall speed, so it speeds up as you steepen
+(80 km/h wings level, 95 km/h at 45°).
 
-Sound is only started by a keypress or a click, because browsers will not let a
-page open an audio context on its own.
+### Variometer presets
 
-## Running it
-
-There is no build step and there are no dependencies:
-
-```bash
-git clone https://github.com/H201Libelle/ThermalCore.git
-```
-
-Then open `index.html` in any modern browser. Serving the folder over HTTP works
-too, and is worth doing if you want the audio vario to behave consistently.
-
-## The simulation
-
-### Thermal
-
-The air mass is a Gaussian lift core with a Gaussian ring of sink around it —
-a plain Gaussian would only ever give lift, and real thermals are fed by air
-that has to come down somewhere.
-
-| Distance from core | Vertical speed of the air |
+| Id | What it is |
 | --- | --- |
-| 0 m | **+2.97 m/s** |
-| 100 m | +1.41 m/s |
-| 190 m | −0.85 m/s |
-| 240 m | **−1.43 m/s** (worst sink) |
-| 400 m | −0.27 m/s |
+| `mvp_tau1p5` | The original MVP vario: first-order lag, τ = 1.5 s |
+| `fast_digital` | τ = 0.5 s, 0.25 s dead time, light noise, 0.1 m/s display steps |
+| `classic_needle` | τ = 1.5 s, 0.3 s dead time, 1 Hz needle dynamics |
+| `slow_tau3_td1` | τ = 3 s, 1 s dead time: should be nearly impossible to centre with |
+| `uncompensated_tau1` | τ = 1 s, no total-energy compensation: stick thermals |
+| `ideal` | No lag and no noise, for reference |
 
-The core sits at a fixed position for the whole round; only your circle moves.
-A small amount of low-frequency turbulence is layered on top so the needle never
-sits perfectly still.
+These are illustrative instruments, not models of specific products.
 
-### Glider
+The audio vario is synthesised with the Web Audio API. In lift it plays an
+interrupted tone that rises in pitch and beep rate with the climb. Below
+−1 m/s it plays a continuous low tone, and in between it is silent. That
+silent band is what makes entering lift audible without looking down.
 
-The LS-1f is modelled with a simplified polar: **0.8 m/s** of sink with the wings
-level. In a steady turn the wing carries a load factor of `n = 1 / cos φ`, and
-holding the same lift coefficient the sink rate grows as `n^1.5`:
+### Flight log
 
-```
-sink(φ) = 0.8 · (1 / cos φ)^1.5
-```
+<kbd>E</kbd> downloads `thermalcore_<vario>_seed<seed>.json` (format
+`thermalcore-flight-log` v1). It holds the seed, the full parameter set and
+10 Hz samples of position, height, bank, heading, airspeed, air-mass
+vertical speed, true TE climb, vario reading and roll input. With the seed, the
+flight can be replayed exactly in Python.
 
-so a 45° turn costs 1.35 m/s and a 60° turn costs 2.26 m/s. The horizontal path
-is a coordinated turn at a constant 25 m/s:
-
-```
-ω = g · tan φ / V          radius = V / ω
-```
-
-which gives a 64 m circle at 45° and a 37 m circle at 60°. Altitude is integrated
-from the difference between the air and the glider's own sink, on a fixed
-1/120 s step.
-
-The two effects fight each other, and that fight is the game: banking steeper
-puts you nearer the core but costs more sink. The optimum is **45–50°**, which is
-what glider pilots are taught. Circling at 30° gains almost nothing, and 60°
-throws away half the climb.
-
-### Variometer
-
-The needle follows the true climb rate through a first-order lag with
-**τ = 1.5 s**:
-
-```
-indicated += (true − indicated) · (1 − e^(−Δt/τ))
-```
-
-After 1.5 seconds it has moved 63% of the way to a new value; after 4.5 seconds,
-95%. At a 16-second circle that is most of a quarter turn — so the lift the vario
-reports is lift you have already flown past.
-
-This is why rolling in the moment the needle rises is a mistake. Measured against
-an autopilot flying on the lagged needle alone:
-
-| Technique | Result |
-| --- | --- |
-| Roll in as soon as the needle rises | **−17 m** |
-| Hold straight ~2 s longer, then roll into 45–50° | **+43 to +55 m** |
-| Wait too long (4 s+) and turn late | **−8 m** |
-| A perfectly centred circle, for reference | **+110 m** |
-
-Press <kbd>L</kbd> to put the true climb rate on the face as a second needle and
-watch how far ahead of the white one it runs.
-
-The audio vario is synthesised with the Web Audio API: an interrupted tone in
-lift that rises from 480 Hz to 1.6 kHz and from 2 to 10 beeps per second, a
-continuous 200–240 Hz tone below −1 m/s, and silence in the weak band between —
-which is what makes entering lift audible without looking down.
-
-## Reading the display
+### Reading the display
 
 The view is top-down and **north-up**, with the camera trailing the glider. A
 track-up view would rotate your circles and make them impossible to judge.
@@ -151,10 +162,18 @@ track-up view would rotate your circles and make them impossible to judge.
    worst readings. When the needle stops changing round the circle, you are
    centred.
 
-## Files
+### Centring, briefly
 
-| File | Contents |
-| --- | --- |
-| `index.html` | Page structure, canvas and instrument panel markup |
-| `style.css` | Dark-mode cockpit styling and responsive layout |
-| `main.js` | Physics, thermal model, rendering, variometer, audio and game loop |
+1. **Do not turn straight away.** Fly until the needle rises, then keep going a
+   second or two more — the lift is ahead of the reading.
+2. **Roll into 45°.** Shallow circles drift out of the core; very steep ones cost
+   more in sink than they win in lift.
+3. **Find where the needle peaks.** The real lift was earlier on the circle,
+   by the instrument's phase lag. For the MVP vario on a 17 s circle that is
+   atan(ωτ) ≈ 29°, about a twelfth of a turn. Your own reaction time and roll
+   response add to it.
+4. **Shift the circle that way.** Straighten briefly on the opposite side, or
+   shallow the turn for a couple of seconds, then re-establish 45°.
+5. **Repeat.** Each lap should show a smaller difference between the best and
+   worst readings. When the needle stops changing round the circle, you are
+   centred.

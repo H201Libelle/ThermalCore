@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thermalcore/thermal.schema.json",
+  "title": "Thermal (spec/model.md \u00a73)",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "model",
+    "centre_m",
+    "core_strength_ms",
+    "core_sigma_m",
+    "ring_strength_ms",
+    "ring_radius_m",
+    "ring_sigma_m"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "model": {
+      "enum": [
+        "gauss_ring"
+      ]
+    },
+    "centre_m": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "core_strength_ms": {
+      "type": "number"
+    },
+    "core_sigma_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "ring_strength_ms": {
+      "type": "number",
+      "minimum": 0
+    },
+    "ring_radius_m": {
+      "type": "number",
+      "minimum": 0
+    },
+    "ring_sigma_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  },
+  "additionalProperties": false
+}

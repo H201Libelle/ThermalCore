@@ -12,3 +12,10 @@ desktop.ini
 # Node (not required to run ThermalCore, only for optional tooling)
 node_modules/
 npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/

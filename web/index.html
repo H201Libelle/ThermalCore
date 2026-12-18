@@ -20,6 +20,12 @@
         <span class="sep">&middot;</span>
         <kbd>L</kbd> lag ghost
         <span class="sep">&middot;</span>
+        <kbd>V</kbd> vario
+        <span class="sep">&middot;</span>
+        <kbd>T</kbd> turbulence
+        <span class="sep">&middot;</span>
+        <kbd>E</kbd> export log
+        <span class="sep">&middot;</span>
         <kbd>R</kbd> restart
       </div>
     </header>
@@ -53,7 +59,7 @@
           <div class="vario-digital">
             <span id="vario-value">0.0</span><em>m/s</em>
           </div>
-          <p class="instrument-label">Variometer &mdash; 1.5&nbsp;s lag</p>
+          <p class="instrument-label" id="vario-label">Variometer</p>
         </div>
 
         <div class="instrument instrument--altimeter">
@@ -78,6 +84,7 @@
           <p class="instrument-label">Flight state</p>
           <ul class="datagrid">
             <li><span>Bank</span><b id="bank-value">0&deg;</b></li>
+            <li><span>Airspeed (km/h)</span><b id="tas-value">0</b></li>
             <li><span>Turn radius</span><b id="radius-value">&infin;</b></li>
             <li><span>Polar sink</span><b id="sink-value">-0.80</b></li>
             <li><span>Air mass</span><b id="air-value">0.00</b></li>
@@ -95,6 +102,8 @@
     </main>
   </div>
 
+  <script src="src/params.js"></script>
+  <script src="src/physics.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

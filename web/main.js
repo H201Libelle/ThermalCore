@@ -1,46 +1,34 @@
 /* ============================================================================
  * ThermalCore — a 2D thermal centring trainer
  *
- * Top-down view. The sailplane (an LS-1f) flies at a constant airspeed; the
- * only control is bank angle, applied with the LEFT / RIGHT arrow keys. The
- * air mass around a fixed thermal core supplies lift or sink, the glider's
- * own polar supplies sink, and the difference is what the variometer sees —
- * about 1.5 seconds after it actually happened.
+ * Top-down view. The sailplane (an LS-1f) is flown with one control, bank
+ * angle, on the LEFT / RIGHT arrow keys. All of the physics (thermal, polar,
+ * turbulence, variometer) lives in src/physics.js, a line-for-line port of
+ * the Python reference model in analysis/, with its parameters taken from
+ * spec/params via src/params.js. This file is the game: input, rendering,
+ * audio, scoring and the flight log.
  * ========================================================================== */
 
 'use strict';
 
 const DEG = Math.PI / 180;
 const TWO_PI = Math.PI * 2;
+const PHYS = window.TCPhysics;
+const PARAMS = window.TCParams;
 
 /* ------------------------------------------------------------------ config */
 
 const CFG = {
   physics: {
-    step: 1 / 120,          // fixed integration step (s)
-    g: 9.80665,             // m/s^2
-    airspeed: 25,           // m/s TAS, held constant (~90 km/h)
-    maxBank: 60 * DEG,
-    rollRate: 42 * DEG,     // roll rate while an arrow key is held (rad/s)
-    minSink: 0.8,           // wings-level sink of the simplified polar (m/s)
+    step: 1 / 120,          // fixed integration step (s); golden vectors use the same
   },
 
-  // Gaussian core with a Gaussian ring of sink around it. Values are the
-  // vertical velocity of the AIR, before the glider's own sink is subtracted.
-  thermal: {
-    x: 0,
-    y: 0,
-    coreStrength: 3.0,      // m/s at the core
-    coreSigma: 100,         // m, standard deviation of the lift Gaussian
-    ringStrength: 1.6,      // m/s of sink in the surrounding ring
-    ringRadius: 240,        // m, distance from core to the sink maximum
-    ringSigma: 85,          // m, width of the sink ring
-    turbulence: 0.18,       // m/s, low-frequency roughness
-  },
-
-  vario: {
-    tau: 1.5,               // first-order lag time constant (s)
-    range: 5,               // full-scale deflection (m/s)
+  // Presets the player can cycle through. Ids refer to spec/params/<kind>/<id>.json.
+  presets: {
+    thermal: 'mvp_gauss_ring',
+    glider: 'ls1f_360kg',
+    turbulence: ['calm', 'moderate', 'rough', 'none'],
+    vario: ['mvp_tau1p5', 'fast_digital', 'classic_needle', 'slow_tau3_td1', 'uncompensated_tau1', 'ideal'],
   },
 
   round: {
@@ -53,7 +41,57 @@ const CFG = {
     sampleInterval: 0.1,    // s between ground-track samples
     memory: 75,             // s of ground track kept on screen
   },
+
+  log: {
+    sampleInterval: 0.1,    // s between flight-log samples
+  },
+
+  // Filled from the selected presets by applySelection().
+  thermal: null,
+  vario: null,
 };
+
+/* --------------------------------------------------------------- selection */
+
+const query = new URLSearchParams(window.location.search);
+
+function pickIndex(list, wanted, fallback) {
+  const i = list.indexOf(wanted);
+  return i >= 0 ? i : fallback;
+}
+
+const selection = {
+  varioIndex: pickIndex(CFG.presets.vario, query.get('vario'), 0),
+  turbIndex: pickIndex(CFG.presets.turbulence, query.get('turb'), 0),
+  // ?seed=N fixes the seed for every round (repeatable trials); otherwise a new one each round.
+  fixedSeed: query.has('seed') ? (Number(query.get('seed')) >>> 0) : null,
+};
+
+function currentParams() {
+  return {
+    thermal: PARAMS.thermal[CFG.presets.thermal],
+    glider: PARAMS.glider[CFG.presets.glider],
+    turbulence: PARAMS.turbulence[CFG.presets.turbulence[selection.turbIndex]],
+    vario: PARAMS.vario[CFG.presets.vario[selection.varioIndex]],
+  };
+}
+
+/** Old MVP field names, kept for the drawing code. */
+function applySelection() {
+  const p = currentParams();
+  const t = p.thermal;
+  CFG.thermal = {
+    x: t.centre_m[0],
+    y: t.centre_m[1],
+    coreStrength: t.core_strength_ms,
+    coreSigma: t.core_sigma_m,
+    ringStrength: Math.max(t.ring_strength_ms, 1e-6),
+    ringRadius: t.ring_radius_m,
+    ringSigma: t.ring_sigma_m,
+  };
+  CFG.vario = { range: p.vario.range_ms, name: p.vario.name, id: p.vario.id };
+  return p;
+}
 
 /* --------------------------------------------------------------- utilities */
 
@@ -63,78 +101,49 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
  *  depend on the frame rate the way a naive Euler blend would. */
 const lagAlpha = (dt, tau) => 1 - Math.exp(-dt / tau);
 
-/* ----------------------------------------------------------- thermal model */
+/* ------------------------------------------------- physics (see physics.js) */
 
-/**
- * Vertical velocity of the air at a world position, in m/s.
- *
- * Positive inside the core, negative in the compensating downdraught ring
- * that surrounds every real thermal. A plain Gaussian would only ever give
- * lift, so the ring is subtracted from it.
- */
+let flight = null;   // TCPhysics flight state, recreated every round
+
 function airVerticalSpeed(x, y) {
-  const t = CFG.thermal;
-  const dx = x - t.x;
-  const dy = y - t.y;
-  const r2 = dx * dx + dy * dy;
-
-  const core = t.coreStrength * Math.exp(-r2 / (2 * t.coreSigma * t.coreSigma));
-
-  const d = Math.sqrt(r2) - t.ringRadius;
-  const ring = t.ringStrength * Math.exp(-(d * d) / (2 * t.ringSigma * t.ringSigma));
-
-  return core - ring;
+  return PHYS.thermalW(currentParams().thermal, x, y);
 }
 
-/** Slow, smooth roughness so the vario never sits perfectly still. */
-function turbulence(t, x, y) {
-  const a = Math.sin(0.70 * t + x * 0.013);
-  const b = Math.sin(1.31 * t + y * 0.009 + 1.7);
-  return CFG.thermal.turbulence * (0.6 * a + 0.4 * b);
-}
-
-/** Distance from the thermal core, in metres. */
-function distanceToCore(x, y) {
-  return Math.hypot(x - CFG.thermal.x, y - CFG.thermal.y);
-}
-
-/* ------------------------------------------------------------ glider model */
-
-/**
- * Sink rate of the simplified polar at a given bank angle.
- *
- * In a steady turn the wing carries a load factor n = 1/cos(phi). Holding the
- * same lift coefficient, the required airspeed grows with sqrt(n) and the sink
- * rate with n^1.5 — the reason a tight turn costs so much more than a wide one.
- */
-function polarSink(bank) {
-  const loadFactor = 1 / Math.max(Math.cos(bank), 0.2);
-  return CFG.physics.minSink * Math.pow(loadFactor, 1.5);
-}
-
-/** Rate of turn of a coordinated turn, rad/s. */
-function turnRate(bank) {
-  return (CFG.physics.g * Math.tan(bank)) / CFG.physics.airspeed;
-}
-
-/** Radius of a coordinated turn, metres. */
 function turnRadius(bank) {
-  const omega = Math.abs(turnRate(bank));
-  return omega < 1e-4 ? Infinity : CFG.physics.airspeed / omega;
+  return PHYS.turnRadius(flight.gd, bank);
+}
+
+function polarSink(bank) {
+  return PHYS.sinkOf(flight.gd, PHYS.speedOf(flight.gd, bank), bank);
 }
 
 /* ------------------------------------------------------------------- state */
 
+// A read-only view of the flight in the MVP's field names, refreshed after
+// every physics step, so the rendering code did not have to change.
 const glider = {
   x: 0,
   y: 0,
   altitude: 0,
   heading: 0,       // rad, 0 = north (+y), increasing clockwise
   bank: 0,          // rad, positive = right turn
-  netClimb: 0,      // true instantaneous climb rate (m/s)
+  airspeed: 0,      // m/s TAS
+  netClimb: 0,      // true total-energy climb rate (m/s)
   airClimb: 0,      // vertical speed of the air alone (m/s)
-  varioIndicated: 0 // what the lagged variometer shows (m/s)
+  varioIndicated: 0 // what the variometer shows (m/s)
 };
+
+function syncGlider() {
+  glider.x = flight.x;
+  glider.y = flight.y;
+  glider.altitude = flight.h;
+  glider.heading = flight.chi;
+  glider.bank = flight.phi;
+  glider.airspeed = flight.v;
+  glider.netClimb = flight.w_te;
+  glider.airClimb = flight.w_air;
+  glider.varioIndicated = flight.display;
+}
 
 const round = {
   phase: 'ready',   // 'ready' | 'flying' | 'finished'
@@ -142,33 +151,42 @@ const round = {
   startAltitude: CFG.round.startAltitude,
   maxAltitude: CFG.round.startAltitude,
   timeInLift: 0,
-  bestClimb: 0
+  bestClimb: 0,
+  seed: 0
 };
 
 const trace = [];          // ground track: { x, y, w }
 let traceTimer = 0;
 
+const flightLog = [];      // samples for export: see exportLog()
+let logTimer = 0;
+
 const input = { left: false, right: false };
 
 const options = { blind: false, muted: false, showLagGhost: false };
 
-let simTime = 0;
-
 /* ------------------------------------------------------------------- round */
 
-function resetRound() {
-  const bearing = Math.random() * TWO_PI;
-  const r = CFG.round.startOffset;
+function newSeed() {
+  if (selection.fixedSeed !== null) return selection.fixedSeed;
+  return Math.floor(Math.random() * 4294967296) >>> 0;
+}
 
-  glider.x = CFG.thermal.x + Math.sin(bearing) * r;
-  glider.y = CFG.thermal.y + Math.cos(bearing) * r;
-  glider.altitude = CFG.round.startAltitude;
-  // Launch pointing roughly at the core, off by up to 40 degrees either way.
-  glider.heading = bearing + Math.PI + (Math.random() - 0.5) * 80 * DEG;
-  glider.bank = 0;
-  glider.netClimb = 0;
-  glider.airClimb = 0;
-  glider.varioIndicated = 0;
+function resetRound() {
+  const params = applySelection();
+  round.seed = newSeed();
+  flight = PHYS.createFlight(params, CFG.physics.step, round.seed);
+
+  // Start geometry comes from its own seeded stream, so a seed always gives
+  // the same launch whatever vario or turbulence is selected.
+  const start = PHYS.makeRng(PHYS.streamSeed(round.seed, PHYS.STREAM_START));
+  const bearing = start.uniform() * TWO_PI;
+  const offset = (start.uniform() - 0.5) * 80 * DEG;   // up to 40 deg off the core
+  const r = CFG.round.startOffset;
+  const x = CFG.thermal.x + Math.sin(bearing) * r;
+  const y = CFG.thermal.y + Math.cos(bearing) * r;
+  PHYS.reset(flight, x, y, bearing + Math.PI + offset, 0, CFG.round.startAltitude, 0);
+  syncGlider();
 
   round.phase = 'ready';
   round.elapsed = 0;
@@ -179,44 +197,58 @@ function resetRound() {
 
   trace.length = 0;
   traceTimer = 0;
-  simTime = 0;
+  flightLog.length = 0;
+  logTimer = 0;
 
   camera.x = glider.x;
   camera.y = glider.y;
 
+  ui.varioLabel.textContent = `Variometer — ${CFG.vario.name}`;
   refreshOverlay();
 }
 
 /* ---------------------------------------------------------------- integrate */
 
 function stepPhysics(dt) {
-  const p = CFG.physics;
-
-  // --- roll: the glider holds whatever bank it is left at ------------------
+  // The glider holds whatever bank it is left at; the keys command roll rate.
   const command = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  if (command !== 0) {
-    glider.bank = clamp(glider.bank + command * p.rollRate * dt, -p.maxBank, p.maxBank);
-  }
+  PHYS.step(flight, command * flight.gd.roll_rate_max);
+  syncGlider();
+}
 
-  // --- horizontal path: coordinated turn at constant speed -----------------
-  glider.heading += turnRate(glider.bank) * dt;
-  if (glider.heading > TWO_PI) glider.heading -= TWO_PI;
-  else if (glider.heading < 0) glider.heading += TWO_PI;
+function logSample() {
+  flightLog.push([
+    +flight.t.toFixed(4), +flight.x.toFixed(3), +flight.y.toFixed(3), +flight.h.toFixed(3),
+    +(flight.phi / DEG).toFixed(3), +(flight.chi / DEG).toFixed(3), +flight.v.toFixed(3),
+    +flight.w_air.toFixed(4), +flight.w_te.toFixed(4), +flight.display.toFixed(4),
+    (input.left ? -1 : 0) + (input.right ? 1 : 0)
+  ]);
+}
 
-  glider.x += p.airspeed * Math.sin(glider.heading) * dt;
-  glider.y += p.airspeed * Math.cos(glider.heading) * dt;
-
-  // --- vertical: air mass minus the glider's own sink ----------------------
-  glider.airClimb =
-    airVerticalSpeed(glider.x, glider.y) + turbulence(simTime, glider.x, glider.y);
-  glider.netClimb = glider.airClimb - polarSink(glider.bank);
-  glider.altitude += glider.netClimb * dt;
-
-  // --- the variometer only finds out about it later ------------------------
-  glider.varioIndicated +=
-    (glider.netClimb - glider.varioIndicated) * lagAlpha(dt, CFG.vario.tau);
-
-  simTime += dt;
+/** Download the flight as JSON: everything needed to replay or score it in Python. */
+function exportLog() {
+  if (!flight || flightLog.length === 0) return;
+  const doc = {
+    format: 'thermalcore-flight-log',
+    version: 1,
+    exported: new Date().toISOString(),
+    seed: round.seed,
+    dt: CFG.physics.step,
+    log_interval_s: CFG.log.sampleInterval,
+    params: currentParams(),
+    round: { duration_s: CFG.round.duration, elapsed_s: round.elapsed, phase: round.phase },
+    fields: ['t_s', 'x_m', 'y_m', 'h_m', 'bank_deg', 'heading_deg', 'tas_ms',
+             'w_air_ms', 'w_te_ms', 'vario_ms', 'roll_input'],
+    samples: flightLog
+  };
+  const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `thermalcore_${CFG.vario.id}_seed${round.seed}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function stepRound(dt) {
@@ -231,6 +263,12 @@ function stepRound(dt) {
     trace.push({ x: glider.x, y: glider.y, w: glider.netClimb });
     const maxSamples = Math.round(CFG.trace.memory / CFG.trace.sampleInterval);
     if (trace.length > maxSamples) trace.shift();
+  }
+
+  logTimer += dt;
+  if (logTimer >= CFG.log.sampleInterval - 1e-9) {
+    logTimer = 0;
+    logSample();
   }
 
   if (round.elapsed >= CFG.round.duration) {
@@ -320,6 +358,23 @@ window.addEventListener('keydown', (e) => {
     case 'M':
       options.muted = !options.muted;
       if (!options.muted) audioVario.resume();
+      break;
+    case 'v':
+    case 'V':
+      // Changing the instrument starts a fresh round: a log must have one vario.
+      if (round.phase === 'flying') break;
+      selection.varioIndex = (selection.varioIndex + 1) % CFG.presets.vario.length;
+      resetRound();
+      break;
+    case 't':
+    case 'T':
+      if (round.phase === 'flying') break;
+      selection.turbIndex = (selection.turbIndex + 1) % CFG.presets.turbulence.length;
+      resetRound();
+      break;
+    case 'e':
+    case 'E':
+      exportLog();
       break;
   }
 });
@@ -912,6 +967,8 @@ const ui = {
   air: document.getElementById('air-value'),
   avg: document.getElementById('avg-value'),
   inLift: document.getElementById('inlift-value'),
+  tas: document.getElementById('tas-value'),
+  varioLabel: document.getElementById('vario-label'),
   badgeBlind: document.getElementById('badge-blind'),
   badgeMuted: document.getElementById('badge-muted'),
   overlay: document.getElementById('overlay'),
@@ -955,6 +1012,7 @@ function updateHud(dt) {
   ui.radius.textContent = isFinite(r) && r < 9999 ? `${r.toFixed(0)} m` : '∞';
 
   ui.sink.textContent = (-polarSink(glider.bank)).toFixed(2);
+  ui.tas.textContent = (glider.airspeed * 3.6).toFixed(0);
   ui.air.textContent = signed(glider.airClimb, 2);
   ui.air.style.color = glider.airClimb > 0 ? 'var(--lift)' : 'var(--sink)';
 
@@ -977,8 +1035,8 @@ function debrief(gain, avgClimb, inLiftPct) {
            'correction as soon as the vario starts falling, not after it bottoms out.';
   }
   if (gain >= 20) {
-    return 'You were in the thermal but circling off to one side. Remember the needle ' +
-           'lags 1.5 s: the best lift is roughly a quarter circle before the peak reading.';
+    return 'You were in the thermal but circling off to one side. Remember the ' +
+           `${CFG.vario.name} vario is late: the best lift is before the peak reading.`;
   }
   if (gain >= 0) {
     return 'Barely holding on. Try a steeper turn — at 45° the circle is small ' +
@@ -1006,7 +1064,12 @@ function refreshOverlay() {
       'You are climbing away in an LS-1f. A thermal is somewhere close by — find ' +
       'its core, centre your circle on it, and gain as much altitude as you can in ' +
       '120 seconds.';
-    ui.overlayStats.hidden = true;
+    ui.overlayStats.innerHTML = [
+      ['Variometer', `${CFG.vario.name} <kbd>V</kbd>`],
+      ['Turbulence', `${CFG.presets.turbulence[selection.turbIndex]} <kbd>T</kbd>`],
+      ['Seed', `${round.seed}${selection.fixedSeed !== null ? ' (fixed)' : ''}`]
+    ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    ui.overlayStats.hidden = false;
     ui.overlayCue.innerHTML = 'Press <kbd>Space</kbd> or click to launch';
     return;
   }
@@ -1025,11 +1088,14 @@ function refreshOverlay() {
     ['Average climb', `${signed(avgClimb, 2)} m/s`],
     ['Best indicated climb', `${signed(round.bestClimb, 2)} m/s`],
     ['Time in lift', `${inLiftPct}%`],
-    ['Peak altitude', `${Math.round(round.maxAltitude)} m`]
+    ['Peak altitude', `${Math.round(round.maxAltitude)} m`],
+    ['Variometer', CFG.vario.name],
+    ['Seed', String(round.seed)]
   ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   ui.overlayStats.hidden = false;
 
-  ui.overlayCue.innerHTML = 'Press <kbd>R</kbd> or <kbd>Space</kbd> to fly again';
+  ui.overlayCue.innerHTML =
+    'Press <kbd>R</kbd> or <kbd>Space</kbd> to fly again &middot; <kbd>E</kbd> exports the flight log';
 }
 
 /* --------------------------------------------------------------- main loop */

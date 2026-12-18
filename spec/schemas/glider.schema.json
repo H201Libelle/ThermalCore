@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thermalcore/glider.schema.json",
+  "title": "Glider (spec/model.md \u00a74)",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "mass_kg",
+    "wing_area_m2",
+    "rho_kg_m3",
+    "polar",
+    "cl_max",
+    "speed_mode",
+    "thermal_speed_margin",
+    "airspeed_kmh",
+    "max_bank_deg",
+    "roll_rate_max_deg_s"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "mass_kg": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "wing_area_m2": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "rho_kg_m3": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "polar": {
+      "type": "object",
+      "required": [
+        "reference_mass_kg",
+        "points"
+      ],
+      "properties": {
+        "reference_mass_kg": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "v_kmh",
+              "sink_ms"
+            ],
+            "properties": {
+              "v_kmh": {
+                "type": "number"
+              },
+              "sink_ms": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "cl_max": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "cl_max_source": {
+      "type": "string"
+    },
+    "speed_mode": {
+      "enum": [
+        "constant_cl",
+        "constant_v"
+      ]
+    },
+    "thermal_speed_margin": {
+      "type": "number",
+      "minimum": 1
+    },
+    "airspeed_kmh": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "max_bank_deg": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 90
+    },
+    "roll_rate_max_deg_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  },
+  "additionalProperties": false
+}

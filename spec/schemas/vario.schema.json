@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thermalcore/vario.schema.json",
+  "title": "Variometer (spec/model.md \u00a76)",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "dead_time_s",
+    "sample_rate_hz",
+    "noise_sigma_ms",
+    "bias_ms",
+    "scale_error",
+    "te_compensation",
+    "tau_s",
+    "needle",
+    "quantization_ms",
+    "range_ms"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "dead_time_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "sample_rate_hz": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "noise_sigma_ms": {
+      "type": "number",
+      "minimum": 0
+    },
+    "bias_ms": {
+      "type": "number"
+    },
+    "scale_error": {
+      "type": "number"
+    },
+    "te_compensation": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "tau_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "needle": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "natural_freq_hz",
+            "damping"
+          ],
+          "properties": {
+            "natural_freq_hz": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "damping": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "quantization_ms": {
+      "type": "number",
+      "minimum": 0
+    },
+    "range_ms": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  },
+  "additionalProperties": false
+}

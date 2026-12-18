@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thermalcore/pilot.schema.json",
+  "title": "Pilot model (spec/model.md \u00a78)",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "model",
+    "turn_direction",
+    "bank_nominal_deg",
+    "bank_min_deg",
+    "bank_max_deg",
+    "gain_rad_per_ms2",
+    "derivative_tau_s",
+    "reaction_delay_s",
+    "roll_tau_s",
+    "uses"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "model": {
+      "enum": [
+        "reichmann"
+      ]
+    },
+    "turn_direction": {
+      "enum": [
+        "left",
+        "right"
+      ]
+    },
+    "bank_nominal_deg": {
+      "type": "number"
+    },
+    "bank_min_deg": {
+      "type": "number"
+    },
+    "bank_max_deg": {
+      "type": "number"
+    },
+    "gain_rad_per_ms2": {
+      "type": "number",
+      "minimum": 0
+    },
+    "derivative_tau_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "reaction_delay_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "roll_tau_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "uses": {
+      "enum": [
+        "vario",
+        "truth"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

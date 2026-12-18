@@ -1,0 +1,18 @@
+{
+  "id": "classic_needle",
+  "name": "Needle, tau 1.5 s + 1 Hz needle",
+  "dead_time_s": 0.3,
+  "sample_rate_hz": 20,
+  "noise_sigma_ms": 0.03,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 1.5,
+  "needle": {
+    "natural_freq_hz": 1.0,
+    "damping": 0.7
+  },
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "notes": "Illustrative pneumatic-style instrument, not a specific product."
+}
