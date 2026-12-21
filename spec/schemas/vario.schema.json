@@ -86,6 +86,39 @@
     "range_ms": {
       "type": "number",
       "exclusiveMinimum": 0
+    },
+    "gust_rejection": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Fraction of the TE zoom from horizontal gusts that the instrument removes: 0 = pneumatic/electronic TE, 1 = ideal inertial (true air-mass energy). Absent = 0."
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "url"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Published documents the values come from (real instruments)."
+    },
+    "assumed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Fields NOT given by the sources: assumed or inferred values."
     }
   },
   "additionalProperties": false

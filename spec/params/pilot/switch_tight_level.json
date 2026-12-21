@@ -1,0 +1,29 @@
+{
+  "id": "switch_tight_level",
+  "name": "Switch technique, reactive roll-in on the vario",
+  "model": "technique",
+  "turn_direction": "right",
+  "bank_nominal_deg": 45,
+  "bank_min_deg": 20,
+  "bank_max_deg": 60,
+  "gain_rad_per_ms2": 0.3,
+  "derivative_tau_s": 0.5,
+  "reaction_delay_s": 0.3,
+  "roll_tau_s": 0.5,
+  "uses": "vario",
+  "notes": "As switch_tight, but without anticipation: the pilot rolls in when the vario reading exceeds its turn mean by 0.8 m/s.",
+  "switch": {
+    "after_turns": 3,
+    "tight_bank_deg": 60,
+    "tight_gain_rad_per_ms2": 0.1,
+    "tight_speed_kmh": 10,
+    "probe_bank_deg": 40,
+    "probe_gain_rad_per_ms2": 0.1,
+    "probe_turns": 2,
+    "anticipation_s": 1.5,
+    "trigger": "level",
+    "source": "vario",
+    "lost_turns": 1.0,
+    "level_threshold_ms": 0.8
+  }
+}

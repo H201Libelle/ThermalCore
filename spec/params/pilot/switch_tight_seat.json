@@ -1,0 +1,28 @@
+{
+  "id": "switch_tight_seat",
+  "name": "Switch technique, peak located by feel",
+  "model": "technique",
+  "turn_direction": "right",
+  "bank_nominal_deg": 45,
+  "bank_min_deg": 20,
+  "bank_max_deg": 60,
+  "gain_rad_per_ms2": 0.3,
+  "derivative_tau_s": 0.5,
+  "reaction_delay_s": 0.3,
+  "roll_tau_s": 0.5,
+  "uses": "vario",
+  "notes": "As switch_tight, but the pilot locates the peak by what he feels (the air's vertical velocity through 0.5 s, no instrument lag). Idealised: the seat senses acceleration, not velocity.",
+  "switch": {
+    "after_turns": 3,
+    "tight_bank_deg": 60,
+    "tight_gain_rad_per_ms2": 0.1,
+    "tight_speed_kmh": 10,
+    "probe_bank_deg": 40,
+    "probe_gain_rad_per_ms2": 0.1,
+    "probe_turns": 2,
+    "anticipation_s": 1.5,
+    "trigger": "memory",
+    "source": "seat",
+    "lost_turns": 1.0
+  }
+}

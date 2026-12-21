@@ -1,0 +1,30 @@
+{
+  "id": "xcvario",
+  "name": "XCVario (damping 3 s)",
+  "dead_time_s": 0.1,
+  "sample_rate_hz": 20,
+  "noise_sigma_ms": 0.05,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 3.0,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "sources": [
+    {
+      "title": "XCVario user manual (57/80 mm, 2023), Vario Damping",
+      "url": "https://xcvario.com/wp-content/uploads/2023/05/Handbuch-E-23.0508-1.pdf"
+    }
+  ],
+  "assumed": [
+    "dead_time_s",
+    "noise_sigma_ms",
+    "first-order filter shape",
+    "sample_rate_hz",
+    "tau_s: the default 'Vario Damping' of 3 s read as a first-order time constant (the manual says its Kalman filter reacts faster than simple damping, so this may overstate the lag)",
+    "te_compensation 1 (a good TE probe)",
+    "bias_ms 0, scale_error 0"
+  ],
+  "notes": "Open-hardware digital vario; Vario Damping default 3 s, up to 6 s useful for a smoother display. TE by probe or electronic."
+}

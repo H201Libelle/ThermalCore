@@ -1,0 +1,28 @@
+{
+  "id": "switch_tight",
+  "name": "Switch: Reichmann, then roll in hard at the remembered peak (Pablo's narrow-thermal technique)",
+  "model": "technique",
+  "turn_direction": "right",
+  "bank_nominal_deg": 45,
+  "bank_min_deg": 20,
+  "bank_max_deg": 60,
+  "gain_rad_per_ms2": 0.3,
+  "derivative_tau_s": 0.5,
+  "reaction_delay_s": 0.3,
+  "roll_tau_s": 0.5,
+  "uses": "vario",
+  "notes": "Pablo's description (2026-12-20): Reichmann for at least 3 turns to locate the lift; then, anticipating, roll in to 50-60 deg as he enters the strong part, flying faster; hold (open only a little) while climbing; when lost, back to about 40 deg with a very attenuated Reichmann for 2-3 near-perfect turns, then again. The peak heading is remembered from the vario as perceived (lag included). Anticipation 1.5 s, +10 km/h (keeps the stall margin of 1.15 at 60 deg), gains 0.1 and 'lost' = the last tight turn averaging below the turn mean before the roll-in are assumptions.",
+  "switch": {
+    "after_turns": 3,
+    "tight_bank_deg": 60,
+    "tight_gain_rad_per_ms2": 0.1,
+    "tight_speed_kmh": 10,
+    "probe_bank_deg": 40,
+    "probe_gain_rad_per_ms2": 0.1,
+    "probe_turns": 2,
+    "anticipation_s": 1.5,
+    "trigger": "memory",
+    "source": "vario",
+    "lost_turns": 1.0
+  }
+}

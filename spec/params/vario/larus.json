@@ -1,0 +1,30 @@
+{
+  "id": "larus",
+  "name": "LARUS (GNSS + IMU Kalman)",
+  "dead_time_s": 0.0,
+  "sample_rate_hz": 20,
+  "noise_sigma_ms": 0.025,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 0.0,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "gust_rejection": 0.8,
+  "sources": [
+    {
+      "title": "SteFly: LARUS stand-alone variometer, product page",
+      "url": "https://stefly.aero/en/product/larus-standalone/"
+    }
+  ],
+  "assumed": [
+    "sample_rate_hz",
+    "noise_sigma_ms: the published vertical-speed accuracy (about 2.5 cm/s, Competition) used as white noise",
+    "gust_rejection 0.8: 'short horizontal gusts largely filtered out', not quantified",
+    "dead_time_s and tau_s 0: the manufacturer states 'no delay'",
+    "te_compensation 1 (a good TE probe)",
+    "bias_ms 0, scale_error 0"
+  ],
+  "notes": "Kalman fusion of GNSS altitude and velocity with IMU vertical acceleration, without pressure readings; TE from GNSS ground speed and averaged wind. Vertical-speed accuracy about 2.5 cm/s (Competition) or 5 cm/s (Essential)."
+}

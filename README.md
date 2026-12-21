@@ -22,15 +22,27 @@ three ways, all built on one shared model:
 | `analysis/thermalcore/` | Python reference model, pilot, simulation, metrics, theory |
 | `analysis/scripts/` | Sweeps, golden-vector generator, params sync |
 | `analysis/results/` | Output of the first lag sweep (figures, CSV, summary) |
-| `web/` | The game: `index.html`, `main.js`, `style.css`, `src/physics.js` (port of the model), `src/params.js` (generated) |
+| `web/` | The explorer (`explorer.html`: compare varios and centring techniques, no flying), `src/catalog.js` (its presets), the game (`index.html`, `main.js`, `style.css`), `src/physics.js` and `src/pilots.js` (ports of the model and of the pilots, metrics and theory), `src/params.js` (generated) |
 | `testdata/golden/` | Reference trajectories that the JS port must reproduce |
 | `testdata/logs/` | A flight log written by the game's own log code, replayed by the Python tests |
+| `testdata/pilots/` | Reference centring runs of every pilot technique, which `web/src/pilots.js` must reproduce |
 
 The Python package is the reference. `web/src/physics.js` follows the same
 step order line for line, and `node --test "web/test/*.test.js"` replays the golden
 trajectories through it. The worst observed difference is 1.4e-12 m.
+`web/src/pilots.js` reproduces the Python centring runs of every pilot
+technique (`testdata/pilots`) to 3e-13.
 
 ## Quick start
+
+**Explorer.** Open `web/explorer.html` in a browser (no build, no server).
+Pick up to three variometer and technique combinations; it simulates 12
+flights of each and plots altitude gained and offset from the core, with the
+first-harmonic prediction beside the simulated numbers, and animates the
+first flight of each combination in a loop, one panel each. The scenario
+can add the thermal's radial flow (horizontal gusts a TE vario reads as
+lift), each vario has a gust-rejection setting and an optional second-order
+filter, and each pilot can also use the seat of the pants.
 
 **Game.** No build and no dependencies: open `web/index.html` in a browser, or
 serve the `web/` folder over HTTP (better for the audio). On Cloudflare Pages,
@@ -47,6 +59,8 @@ cd analysis
 pip install -e ".[plots,test]"
 python scripts/sweep_lag.py          # ~10 s, writes analysis/results/
 python scripts/sweep_frozen.py       # ~1 min, frozen-turbulence study
+python scripts/sweep_switch.py       # ~3 min, narrow-thermal switch technique
+python scripts/sweep_realistic.py    # ~3 min, amorphous / evolving thermals and wind (centring-theory section 20)
 python -m pytest                     # model, theory, golden, log, schema tests
 
 # one of your own flights (key E in the game):
@@ -60,6 +74,7 @@ the golden vectors, then run both test suites:
 python analysis/scripts/sync_params.py
 python analysis/scripts/make_golden.py
 node web/test/make_fixture_log.js
+python analysis/scripts/make_pilot_fixtures.py
 node --test "web/test/*.test.js" && (cd analysis && python -m pytest)
 ```
 

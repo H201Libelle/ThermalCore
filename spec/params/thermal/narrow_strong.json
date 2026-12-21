@@ -1,0 +1,12 @@
+{
+  "id": "narrow_strong",
+  "name": "Narrow strong core: Gaussian 4.5 m/s, sigma 60 m",
+  "model": "gauss_ring",
+  "centre_m": [0, 0],
+  "core_strength_ms": 4.5,
+  "core_sigma_m": 60,
+  "ring_strength_ms": 1.0,
+  "ring_radius_m": 180,
+  "ring_sigma_m": 50,
+  "notes": "Illustrative narrow thermal for the technique comparison: about the same centred climb as mvp_gauss_ring at 45 deg, twice the lift gradient at the turn radius. Not fitted to measurements."
+}

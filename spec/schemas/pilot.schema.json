@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "thermalcore/pilot.schema.json",
-  "title": "Pilot model (spec/model.md \u00a78)",
+  "title": "Pilot model: centring technique (spec/model.md \u00a78)",
   "type": "object",
   "required": [
     "id",
@@ -29,7 +29,8 @@
     },
     "model": {
       "enum": [
-        "reichmann"
+        "reichmann",
+        "technique"
       ]
     },
     "turn_direction": {
@@ -67,6 +68,152 @@
       "enum": [
         "vario",
         "truth"
+      ]
+    },
+    "gain_open_rad_per_ms2": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Derivative gain while the reading improves (shallow the bank). Default: gain_rad_per_ms2."
+    },
+    "gain_close_rad_per_ms2": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Derivative gain while the reading gets worse (steepen). Default: gain_rad_per_ms2."
+    },
+    "level_gain_rad_per_ms": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Extra bank per m/s of filtered reading above its mean over one nominal turn. Default 0."
+    },
+    "level_wait_s": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Deliberate extra delay on the level term only. Default 0."
+    },
+    "tighten": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "threshold_ms",
+            "reference",
+            "bank_deg",
+            "after_s"
+          ],
+          "properties": {
+            "threshold_ms": {
+              "type": "number"
+            },
+            "reference": {
+              "enum": [
+                "turn_mean",
+                "absolute"
+              ]
+            },
+            "bank_deg": {
+              "type": "number"
+            },
+            "after_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "feel_gain_rad_per_ms2": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Seat-of-the-pants gain on the felt vertical acceleration, rad per m/s^2. Absent = 0 (channel off)."
+    },
+    "feel_tau_s": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Smoothing of the felt acceleration, s. Absent = 0.5."
+    },
+    "feel_threshold_ms2": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Perception dead zone on the felt acceleration, m/s^2. Absent = 0."
+    },
+    "switch": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "description": "Narrow-thermal switch technique (Pablo, 2026-12-20): Reichmann to locate the lift, then roll in hard at the remembered peak, hold, probe again when lost.",
+          "properties": {
+            "after_turns": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Reichmann turns after the turn-in before switching"
+            },
+            "tight_bank_deg": {
+              "type": "number"
+            },
+            "tight_gain_rad_per_ms2": {
+              "type": "number",
+              "minimum": 0
+            },
+            "tight_speed_kmh": {
+              "type": "number",
+              "description": "extra airspeed while tight"
+            },
+            "probe_bank_deg": {
+              "type": "number"
+            },
+            "probe_gain_rad_per_ms2": {
+              "type": "number",
+              "minimum": 0
+            },
+            "probe_turns": {
+              "type": "number",
+              "minimum": 0
+            },
+            "anticipation_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "trigger": {
+              "enum": [
+                "memory",
+                "level"
+              ]
+            },
+            "level_threshold_ms": {
+              "type": "number"
+            },
+            "source": {
+              "enum": [
+                "vario",
+                "seat"
+              ]
+            },
+            "lost_turns": {
+              "type": "number",
+              "minimum": 0,
+              "description": "tight turns flown before the lift can be declared lost (mean of the last tight turn below the pre-roll-in turn mean)"
+            }
+          },
+          "additionalProperties": false
+        }
       ]
     }
   },

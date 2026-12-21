@@ -16,6 +16,8 @@ STREAM_TURBULENCE = 1
 STREAM_VARIO_NOISE = 2
 STREAM_START = 3
 STREAM_FIELD = 4
+STREAM_SPEED = 5      # pilot's airspeed-hold error (glider speed_error_*)
+STREAM_SHAPE = 6      # amorphous thermal lobes (thermal shape.seed, not the flight seed)
 
 
 def stream_seed(seed, stream: int) -> np.ndarray:

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ThermalCore: explorador de centrado</title>
+  <meta name="claude:search" content="An interactive study tool for sailplane thermal centring. Pick up to three variometer types (pneumatic, electronic, inertial hybrid) with their delay, lag, noise and accuracy, and a centring technique (Reichmann, tighten in the strong lift, combined), plus the thermal's radial flow (horizontal gusts that a total-energy vario reads as lift) and the pilot's seat-of-the-pants feel, then compare the simulated altitude gained over time, the offset from the core and looping animations of how each configuration centres. Clean Swiss-style layout with line charts and a results table; a simulation lab rather than a game." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="explorer.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <p class="kicker">ThermalCore · explorador de centrado</p>
+      <h1 id="headline">Altura ganada según el variómetro y la técnica de centrado</h1>
+      <p class="sub" id="subline">Mismo planeador, misma térmica y mismas semillas para las tres configuraciones.</p>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <section class="results" aria-label="Resultados">
+      <div class="figure">
+        <div class="fig-head">
+          <h2>Altura ganada</h2>
+          <p class="note">Altura de energía (h + V²/2g), para no premiar ni castigar a quien acaba volando más rápido. Mediana y banda intercuartílica de <span id="n-seeds">12</span> vuelos por configuración. Gris discontinuo: círculo centrado desde el principio al alabeo nominal.</p>
+        </div>
+        <div class="legend" id="legend"></div>
+        <svg id="chart-h" class="chart" role="img" aria-label="Altura ganada frente al tiempo"></svg>
+      </div>
+
+      <table class="stats" id="stats">
+        <thead>
+          <tr>
+            <th scope="col">Config.</th>
+            <th scope="col">Altura de energía ganada (m)</th>
+            <th scope="col">Climb ratio</th>
+            <th scope="col">Gira a los (s)</th>
+            <th scope="col">Centrado a &lt;20 m (s)</th>
+            <th scope="col">Descentrado final (m)</th>
+            <th scope="col">σ sim / teoría (1/s)</th>
+            <th scope="col">Fase equiv. (°)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p class="note" id="theory-note">σ es la tasa a la que se reduce el descentrado. La teoría de primer armónico la predice sin simular; la fase equivalente mide cuánto llega tarde la corrección (por encima de 90° no hay centrado).</p>
+
+      <div class="figure">
+        <div class="fig-head">
+          <h2>Cómo centra cada configuración</h2>
+          <p class="note">Primer vuelo de cada configuración, visto desde arriba y en bucle. Color: trayectoria, más intensa en la última vuelta; con la técnica de conmutación, más gruesa donde vuela cerrado. Negro: centro del círculo (promedio de una vuelta) camino del núcleo. Círculo punteado: giro centrado.</p>
+        </div>
+        <div class="player">
+          <button id="play" type="button">Pausa</button>
+          <input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Instante de la animación" />
+          <span id="clock" class="clock">0 s</span>
+          <label class="speed">Velocidad<select id="speed"><option value="5">×5</option><option value="10" selected>×10</option><option value="20">×20</option></select></label>
+        </div>
+        <div class="panels" id="panels"></div>
+      </div>
+
+      <div class="figure">
+        <div class="fig-head">
+          <h2>Descentrado</h2>
+          <p class="note">Distancia del centro del círculo al núcleo, promediada en una vuelta (mediana). La línea vertical marca el instante de la animación.</p>
+        </div>
+        <svg id="chart-d" class="chart chart-sm" role="img" aria-label="Descentrado frente al tiempo"></svg>
+      </div>
+    </section>
+
+    <aside class="controls" aria-label="Parámetros">
+      <fieldset class="card scenario">
+        <legend>Escenario</legend>
+        <div class="grid">
+          <label>Térmica<select id="g-thermal"></select></label>
+          <label>Turbulencia<select id="g-turb"></select></label>
+          <label>Forma<select id="g-shape">
+            <option value="round">Redonda</option>
+            <option value="amorphous">Amorfa (4 lóbulos)</option>
+            <option value="evolving">Amorfa que evoluciona</option>
+          </select></label>
+          <label>Forma nº (1 a 6)<input id="g-shapeseed" type="number" min="1" max="6" step="1" /></label>
+          <label class="full">Inicio<select id="g-start">
+            <option value="away">En recto, gira al lado contrario (conservador)</option>
+            <option value="toward">En recto, gira hacia la térmica</option>
+            <option value="circling">Ya girando, círculo descentrado</option>
+          </select></label>
+          <label data-mode="entry">Paso lateral al núcleo (m)<input id="g-miss" type="number" min="0" max="200" step="5" /></label>
+          <label data-mode="entry">Gira cuando el vario marca (m/s)<input id="g-thr" type="number" min="0" max="4" step="0.1" /></label>
+          <label data-mode="entry">Distancia inicial en recto (m)<input id="g-lead" type="number" min="100" max="800" step="50" /></label>
+          <label data-mode="circling">Descentrado inicial (m)<input id="g-d0" type="number" min="10" max="150" step="5" /></label>
+          <label>Alabeo nominal (°)<input id="g-bank" type="number" min="30" max="55" step="1" /></label>
+          <label>Duración (s)<input id="g-dur" type="number" min="30" max="300" step="10" /></label>
+          <label>Vuelos por config.<input id="g-seeds" type="number" min="1" max="48" step="1" /></label>
+          <label class="full">Flujo radial de la térmica (m/s; + sale, − entra)<input id="g-radial" type="number" min="-2" max="2" step="0.1" /></label>
+          <label>Viento (m/s)<input id="g-wind" type="number" min="0" max="15" step="1" /></label>
+          <label>La térmica deriva a (× viento)<input id="g-drift" type="number" min="0" max="1" step="0.1" /></label>
+          <label class="full">Viento desde<select id="g-winddir">
+            <option value="head">De cara al llegar</option>
+            <option value="tail">De cola al llegar</option>
+            <option value="core_side">Del lado de la térmica</option>
+            <option value="far_side">Del lado contrario a la térmica</option>
+          </select></label>
+          <label class="full">Velocidad en viraje<select id="g-speed">
+            <option value="dyn">Dinámica: acoplamiento κ y respuesta (por defecto)</option>
+            <option value="cl">Sigue al alabeo al instante (C<sub>L</sub> constante; modelo anterior)</option>
+            <option value="v">Constante (cuasiestático)</option>
+          </select></label>
+          <label>Acoplamiento κ (0 a 1)<input id="g-kappa" type="number" min="0" max="1.5" step="0.1" /></label>
+          <label>Respuesta de la velocidad (s)<input id="g-tresp" type="number" min="0" max="20" step="0.5" /></label>
+          <label>Error de velocidad en una vuelta<select id="g-svband">
+            <option value="0">0 (solo teórico)</option>
+            <option value="2.5">±2.5 km/h</option>
+            <option value="5">±5 km/h (control muy bueno)</option>
+            <option value="10">±10 km/h (normal)</option>
+            <option value="15">±15 km/h</option>
+            <option value="20">±20 km/h (piloto torpe)</option>
+          </select></label>
+        </div>
+        <p class="note">Velocidad dinámica: en equilibrio, V = V<sub>ref</sub> + κ·(V<sub>CL</sub>(φ) − V<sub>ref</sub>), con κ = 1 si se mantiene el C<sub>L</sub> y κ = 0 si se mantiene la velocidad; la velocidad llega a ese valor con un retraso de primer orden (la fugoide tiene un periodo de unos 12 s, así que unos 3 s es la escala física). Por defecto κ = 0.5 y 3 s: son supuestos que se ajustarán con vuelos reales. Las dos leyes instantáneas no acotan el resultado: con varios lentos, la dinámica da más que las dos, porque el radio cambia primero como a velocidad constante y eso adelanta la fase.</p>
+        <p class="note">Por continuidad, el aire entra donde la ascendencia se acelera con la altura y sale donde se frena. Mantener la velocidad mientras el aire cambia a lo largo de la trayectoria es un tirón o un picado: en aire que sale, girar cuesta u<sub>r</sub>·tan φ de ascenso (en aire que entra, lo da), y un vario TE lo lee.</p>
+        <p class="note">Viento: la térmica deriva más despacio que el viento (Predelli 2023: a la velocidad del viento cerca del suelo, en torno a la mitad), sin inclinarse. Dentro de la columna el aire va con ella; fuera, el viento la rodea a la diferencia ΔU. La ascendencia se estrecha a barlovento y se estira a sotavento. Todo se dibuja en el marco de la térmica. El tamaño de la columna (2σ) y lo marcado de su borde son supuestos.</p>
+        <p class="note">Error de velocidad: la banda ± que el piloto ve en una vuelta (pilotaje más ráfagas de la frontera de la térmica), tomada como 2σ de un proceso con 3 s de correlación. Lo normal es ±5–10 km/h; 0 es solo un caso teórico. Un vario compensado apenas lo nota; uno sin compensar, mucho.</p>
+        <p class="note">Un vario sin compensar lee cada cambio de velocidad como ascendencia o descendencia: −(V/g)·dV/dt, unos 0.75 m/s por 2 km/h ganados en 2 s. Si la velocidad sigue al alabeo, cerrar acelera el planeador; cuanto más deprisa y más del todo la siga, más fuerte es ese bucle.</p>
+        <p class="note">En una térmica más estrecha que el círculo, centrar deja de importar y manda el radio: R = m²·V<sub>S1</sub>²/(g·sen φ), con m el margen sobre la pérdida. Con el mismo margen, cerrar de 45° a 60° solo reduce el radio un 18 % (y +10 km/h a 60° es mantener el margen de 45°); el resto lo da volar con menos margen. El modelo no entra en pérdida: márgenes bajos con turbulencia son una cota superior.</p>
+        <label class="check same"><input type="checkbox" id="g-same" /> Mismo piloto en todas las configuraciones (el de A)</label>
+      </fieldset>
+      <div id="cards"></div>
+      <p class="note">Los instrumentos reales usan los datos que publica el fabricante (constante de tiempo, orden del filtro, muestreo); lo que no se publica (retardo puro, ruido, rechazo de ráfagas) es un supuesto y se indica en cada uno. El retardo puro de un vario real es de 0–0.1 s (la presión recorre los tubos en milisegundos); valores de segundos solo sirven para ver la sensibilidad. Todos suponen una sonda TE buena: en la práctica, la instalación neumática suele limitar más que el instrumento. Los arquetipos tienen valores ilustrativos. Los parámetros del piloto son supuestos que se ajustarán con vuelos reales. Umbral de percepción en el asiento: 0.05–0.15 m/s² medido a 0.3–1 Hz (Nesti et al., 2014); a la frecuencia del viraje probablemente es mayor.</p>
+    </aside>
+  </main>
+
+  <div id="tip" class="tip" hidden></div>
+
+  <script src="src/params.js"></script>
+  <script src="src/physics.js"></script>
+  <script src="src/pilots.js"></script>
+  <script src="src/catalog.js"></script>
+  <script src="explorer.js"></script>
+</body>
+</html>

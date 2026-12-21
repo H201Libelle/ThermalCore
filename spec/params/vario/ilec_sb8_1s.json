@@ -1,0 +1,35 @@
+{
+  "id": "ilec_sb8_1s",
+  "name": "ILEC SB-8 / SC-7, 1 s filter (2nd order)",
+  "dead_time_s": 0.005,
+  "sample_rate_hz": 120,
+  "noise_sigma_ms": 0.0,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 0.0,
+  "needle": {
+    "natural_freq_hz": 0.209,
+    "damping": 0.7
+  },
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "sources": [
+    {
+      "title": "ILEC SB-8 manual (S/N 6900 on), sections 2.1, 2.2, 7.1",
+      "url": "https://ilec-gmbh.com/wp-content/uploads/2017/12/sb8man-SN6900-onwards.pdf"
+    },
+    {
+      "title": "ILEC SC-7 manual (2014)",
+      "url": "https://ilec-gmbh.com/wp-content/uploads/2017/12/SC7_manual_e_2014.pdf"
+    }
+  ],
+  "assumed": [
+    "natural_freq_hz and damping: fitted to the published step response (90 % in 2 s, 100 % in 2.5 s)",
+    "noise_sigma_ms",
+    "sample_rate_hz (analogue instrument)",
+    "te_compensation 1 (a good TE probe)",
+    "bias_ms 0, scale_error 0"
+  ],
+  "notes": "Thermal-flow sensor (thermistors, 5 ms response). '1 s' setting: second-order active filter, strongly damped; the manual gives 90 % of a step in about 2 s and 100 % in 2.5 s, fitted here by zeta 0.7, f_n 0.209 Hz (4.6 % overshoot). TE by probe."
+}

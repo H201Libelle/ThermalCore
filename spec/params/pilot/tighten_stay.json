@@ -1,0 +1,21 @@
+{
+  "id": "tighten_stay",
+  "name": "Reichmann plus one-shot tighten to stay",
+  "model": "technique",
+  "turn_direction": "right",
+  "bank_nominal_deg": 45,
+  "bank_min_deg": 20,
+  "bank_max_deg": 60,
+  "gain_rad_per_ms2": 0.3,
+  "derivative_tau_s": 0.5,
+  "reaction_delay_s": 0.3,
+  "roll_tau_s": 0.5,
+  "uses": "vario",
+  "notes": "reichmann_default; once the filtered reading is 0.8 m/s above its mean over one turn (after the first turn), the base bank goes from 45 to 55 deg for the rest of the flight. Threshold and bank are assumptions.",
+  "tighten": {
+    "threshold_ms": 0.8,
+    "reference": "turn_mean",
+    "bank_deg": 55,
+    "after_s": 17.0
+  }
+}

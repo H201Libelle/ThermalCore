@@ -7,13 +7,19 @@ from .sim import CentringResult
 
 
 def turn_average(x: np.ndarray, dt: float, period: np.ndarray) -> np.ndarray:
-    """Trailing moving average over one turn period, per column. First period is NaN."""
+    """Trailing moving average over one turn period, per column.
+
+    NaN until the window holds one full turn of finite samples (the first
+    period, and the wings-level approach of an entry run)."""
     out = np.full_like(x, np.nan, dtype=float)
-    c = np.cumsum(np.vstack([np.zeros((1, x.shape[1])), x]), axis=0)
+    ok = np.isfinite(x)
+    c = np.cumsum(np.vstack([np.zeros((1, x.shape[1])), np.where(ok, x, 0.0)]), axis=0)
+    k = np.cumsum(np.vstack([np.zeros((1, x.shape[1]), int), ok.astype(int)]), axis=0)
     for j in range(x.shape[1]):
         w = max(1, int(round(period[j] / dt)))
         if w < x.shape[0]:
-            out[w:, j] = (c[w + 1:, j] - c[1:-w, j]) / w
+            full = (k[w + 1:, j] - k[1:-w, j]) == w
+            out[w:, j] = np.where(full, (c[w + 1:, j] - c[1:-w, j]) / w, np.nan)
     return out
 
 
@@ -34,13 +40,14 @@ def first_crossing(t: np.ndarray, y: np.ndarray, level) -> np.ndarray:
     return out
 
 
-def summarise(res: CentringResult, d0: float, d_target: float = 20.0, tail: float = 30.0) -> dict:
+def summarise(res: CentringResult, d0: float | None, d_target: float = 20.0, tail: float = 30.0) -> dict:
     """Per-flight metrics.
 
     climb_ratio   mean climb over the run / climb of a perfectly centred circle
     t_target      first time the turn-averaged offset is below d_target (s)
     d_tail        mean turn-averaged offset over the last `tail` seconds (m)
-    decay_rate    ln(0.7/0.3) / (t(0.3 d0) - t(0.7 d0)) of the turn-averaged offset (1/s)
+    decay_rate    ln(0.7/0.3) / (t(0.3 d0) - t(0.7 d0)) of the turn-averaged offset (1/s);
+                  d0 None (entry runs): the first turn-averaged offset after the turn-in
     precession    mean rate of change of the offset bearing over the same window (rad/s,
                   positive clockwise seen from above, i.e. in the sense of a right turn)
     """
@@ -48,8 +55,12 @@ def summarise(res: CentringResult, d0: float, d_target: float = 20.0, tail: floa
     dbar = turn_average(res.d, dt, res.turn_period)
     duration = t[-1] - t[0]
     climb = (res.h[-1] - res.h[0]) / duration
-    t07 = first_crossing(t, dbar, 0.7 * d0)
-    t03 = first_crossing(t, dbar, 0.3 * d0)
+    if d0 is None:
+        ref = np.array([col[np.isfinite(col)][0] if np.isfinite(col).any() else np.nan for col in dbar.T])
+    else:
+        ref = np.full(dbar.shape[1], float(d0))
+    t07 = first_crossing(t, dbar, 0.7 * ref)
+    t03 = first_crossing(t, dbar, 0.3 * ref)
     decay = np.log(0.7 / 0.3) / (t03 - t07)
     # bearing of the circle centre as seen from the core (from north, clockwise positive)
     ang = np.unwrap(np.arctan2(res.cx, res.cy), axis=0)

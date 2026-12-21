@@ -55,6 +55,108 @@
     "ring_sigma_m": {
       "type": "number",
       "exclusiveMinimum": 0
+    },
+    "radial_flow_ms": {
+      "type": "number",
+      "description": "Peak radial speed of the core's continuity flow, m/s, outwards positive (spec/model.md section 3). Absent = 0."
+    },
+    "shape": {
+      "type": "object",
+      "description": "Amorphous core (spec/model.md section 3.2): elliptical Gaussian lobes with the round core's flux, optionally evolving.",
+      "properties": {
+        "lobes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "spread": {
+          "type": "number",
+          "description": "Lobe centres uniform in a disc of spread x core_sigma (before centring the flux). Default 1.2.",
+          "minimum": 0
+        },
+        "size_min": {
+          "type": "number",
+          "description": "Smallest lobe sigma / core_sigma. Default 0.35.",
+          "exclusiveMinimum": 0
+        },
+        "size_max": {
+          "type": "number",
+          "description": "Largest lobe sigma / core_sigma. Default 0.7.",
+          "exclusiveMinimum": 0
+        },
+        "aspect_max": {
+          "type": "number",
+          "description": "Largest axis ratio. Default 2.2.",
+          "minimum": 1
+        },
+        "evolve_period_s": {
+          "type": "number",
+          "description": "0 = frozen shape; else each lobe wanders and breathes with a period of 0.8-1.2 times this. Default 0.",
+          "minimum": 0
+        },
+        "evolve_wander": {
+          "type": "number",
+          "description": "Wander radius / core_sigma. Default 0.3.",
+          "minimum": 0
+        },
+        "evolve_strength": {
+          "type": "number",
+          "description": "Strength modulation amplitude (lobe strength 1 + e (sin - sin0)). Default 0.3.",
+          "minimum": 0,
+          "maximum": 0.5
+        }
+      },
+      "additionalProperties": false
+    },
+    "wind": {
+      "type": "object",
+      "description": "Wind (spec/model.md section 3.2): the thermal drifts at drift_fraction of the wind, the outer air flows round a soft column, and the lift is stretched downwind.",
+      "properties": {
+        "speed_ms": {
+          "type": "number",
+          "description": "Wind at circling height, m/s.",
+          "minimum": 0
+        },
+        "from_deg": {
+          "type": "number",
+          "description": "Direction it blows from, deg clockwise from north (thermal frame)."
+        },
+        "drift_fraction": {
+          "type": "number",
+          "description": "Thermal drift speed / wind. Default 0.5 (Predelli 2023).",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "column_scale": {
+          "type": "number",
+          "description": "Soft column radius / core_sigma. Default 2.",
+          "exclusiveMinimum": 0
+        },
+        "edge_exponent": {
+          "type": "number",
+          "description": "Sharpness p of the column edge, G = 1 - exp(-(r/a)^p). Default 4.",
+          "minimum": 2
+        },
+        "skew_per_ms": {
+          "type": "number",
+          "description": "Egg skew per m/s of wind through the thermal. Default 0.1.",
+          "minimum": 0
+        },
+        "skew_max": {
+          "type": "number",
+          "description": "Largest egg skew. Default 0.6.",
+          "minimum": 0,
+          "maximum": 0.9
+        }
+      },
+      "required": [
+        "speed_ms"
+      ],
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

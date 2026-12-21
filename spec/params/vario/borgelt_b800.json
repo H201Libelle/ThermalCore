@@ -1,0 +1,29 @@
+{
+  "id": "borgelt_b800",
+  "name": "Borgelt B800 (about 2 s)",
+  "dead_time_s": 0.1,
+  "sample_rate_hz": 20,
+  "noise_sigma_ms": 0.05,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 2.0,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "sources": [
+    {
+      "title": "Borgelt B800 manual, section 1.1 and appendix 2",
+      "url": "https://wingsandwheels.com/media//wysiwyg/PDF/Borgelt/B800man.pdf"
+    }
+  ],
+  "assumed": [
+    "dead_time_s",
+    "noise_sigma_ms",
+    "first-order filter shape",
+    "sample_rate_hz",
+    "te_compensation 1 (a good TE probe)",
+    "bias_ms 0, scale_error 0"
+  ],
+  "notes": "Basic variometer time constant 'around 2 seconds'; response adjustable fast/slow (no figures published). TE by probe."
+}

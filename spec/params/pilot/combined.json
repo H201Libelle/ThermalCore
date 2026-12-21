@@ -1,0 +1,17 @@
+{
+  "id": "combined",
+  "name": "Reichmann plus tighten in above-average lift",
+  "model": "technique",
+  "turn_direction": "right",
+  "bank_nominal_deg": 45,
+  "bank_min_deg": 20,
+  "bank_max_deg": 60,
+  "gain_rad_per_ms2": 0.3,
+  "derivative_tau_s": 0.5,
+  "reaction_delay_s": 0.3,
+  "roll_tau_s": 0.5,
+  "uses": "vario",
+  "notes": "reichmann_default plus the level term of level_surge: the level term acts as a phase lead of atan(k_L/(k*omega)) = 45 deg.",
+  "level_gain_rad_per_ms": 0.111,
+  "level_wait_s": 0.0
+}

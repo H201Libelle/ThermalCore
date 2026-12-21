@@ -1,0 +1,18 @@
+{
+  "id": "two_pole_0p7",
+  "name": "Electronic, 2-pole filter (2 x 0.7 s)",
+  "dead_time_s": 0.25,
+  "sample_rate_hz": 20,
+  "noise_sigma_ms": 0.05,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 0.0,
+  "needle": {
+    "natural_freq_hz": 0.2274,
+    "damping": 1.0
+  },
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "notes": "Critically damped second-order filter = two first-order lags of 0.70 s: the same phase lag at the 17 s turn (29 deg) as a single tau of 1.5 s, with 40 dB/decade roll-off instead of 20. Illustrative, not a specific product."
+}

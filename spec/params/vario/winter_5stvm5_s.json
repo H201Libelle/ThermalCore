@@ -1,0 +1,29 @@
+{
+  "id": "winter_5stvm5_s",
+  "name": "Winter 5 StVM 5 'S' (57 mm, vane, tau 1.8 s)",
+  "dead_time_s": 0.0,
+  "sample_rate_hz": 120,
+  "noise_sigma_ms": 0.0,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 1.8,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "sources": [
+    {
+      "title": "LZ design shop: Winter Variometer, 57 mm, +/-5 m/s 'S', time constant 1,8 sec (5 StVM 5 'S', 0.9 l flask)",
+      "url": "https://shop.lzdesign.si/product/winter-variometer-57-mm-m-s-fast/"
+    }
+  ],
+  "assumed": [
+    "sample_rate_hz (continuous instrument)",
+    "noise_sigma_ms (friction and hysteresis not modelled)",
+    "dead_time_s",
+    "first-order response",
+    "te_compensation 1 (a good TE probe)",
+    "bias_ms 0, scale_error 0"
+  ],
+  "notes": "Fast version of the Winter vane vario: time constant 1.8 s, 0.9 l flask, as published."
+}

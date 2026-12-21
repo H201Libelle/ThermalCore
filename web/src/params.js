@@ -31,6 +31,36 @@
         "ring_radius_m": 240,
         "ring_sigma_m": 85,
         "notes": "Values carried over unchanged from the 2026-08 MVP. Illustrative, not fitted to measurements."
+      },
+      "narrow_strong": {
+        "id": "narrow_strong",
+        "name": "Narrow strong core: Gaussian 4.5 m/s, sigma 60 m",
+        "model": "gauss_ring",
+        "centre_m": [
+          0,
+          0
+        ],
+        "core_strength_ms": 4.5,
+        "core_sigma_m": 60,
+        "ring_strength_ms": 1.0,
+        "ring_radius_m": 180,
+        "ring_sigma_m": 50,
+        "notes": "Illustrative narrow thermal for the technique comparison: about the same centred climb as mvp_gauss_ring at 45 deg, twice the lift gradient at the turn radius. Not fitted to measurements."
+      },
+      "very_narrow": {
+        "id": "very_narrow",
+        "name": "Very narrow strong core: Gaussian 6.5 m/s, sigma 45 m",
+        "model": "gauss_ring",
+        "centre_m": [
+          0,
+          0
+        ],
+        "core_strength_ms": 6.5,
+        "core_sigma_m": 45,
+        "ring_strength_ms": 1.0,
+        "ring_radius_m": 130,
+        "ring_sigma_m": 40,
+        "notes": "Illustrative very narrow, strong thermal for the switch technique (2026-12-20): half-lift radius 53 m. LS1-f perfectly centred, study speed law: +0.39 m/s at 45 deg (R 72 m), +1.34 at 55 deg (R 56 m, stall margin 1.09), +1.59 at 60 deg (R 50 m, margin 1.06); at the margin of 45 deg (1.15): +0.82 at 55 deg +5 km/h (R 62 m), +0.66 at 60 deg +10 km/h (R 60 m). Not fitted to measurements."
       }
     },
     "glider": {
@@ -66,6 +96,42 @@
         "max_bank_deg": 60,
         "roll_rate_max_deg_s": 42,
         "notes": "speed_mode constant_cl: the pilot holds V = margin * VS(n), so V = V1 sqrt(n). speed_mode constant_v: V = airspeed_kmh at every bank, bank limited by CLmax. thermal_speed_margin 1.15 is an assumption, not a measured pilot habit."
+      },
+      "ls1f_360kg_dyn": {
+        "id": "ls1f_360kg_dyn",
+        "name": "LS1-f at 360 kg, speed dynamics (kappa 0.5, T_r 3 s)",
+        "mass_kg": 360,
+        "wing_area_m2": 9.75,
+        "rho_kg_m3": 1.225,
+        "polar": {
+          "reference_mass_kg": 345,
+          "points": [
+            {
+              "v_kmh": 100,
+              "sink_ms": 0.75
+            },
+            {
+              "v_kmh": 120,
+              "sink_ms": 0.98
+            },
+            {
+              "v_kmh": 150,
+              "sink_ms": 1.6
+            }
+          ],
+          "source": "XCSoar src/Polar/PolarStore.cpp, entry 'LS-1f', marked 'from idaflieg'. Fitted here as w = A V^3 + B / V (parabolic drag polar). Thermalling speeds lie below the lowest point, so sink there is an extrapolation and is probably optimistic near CLmax."
+        },
+        "cl_max": 1.57,
+        "cl_max_source": "Derived, not measured: flight manual 2.3 gives the green-arc lower limit 80 km/h = 1.1 VS1 at max mass 390 kg and forward CG, so VS1 = 72.7 km/h and CLmax = 2 m g / (rho S VS1^2) = 1.57. Trimmed, forward-CG value.",
+        "speed_mode": "constant_cl",
+        "thermal_speed_margin": 1.15,
+        "airspeed_kmh": 90,
+        "max_bank_deg": 60,
+        "roll_rate_max_deg_s": 42,
+        "notes": "Study default since 2026-12-19 (Pablo's choice). Same glider as ls1f_360kg; the airspeed is no longer a static function of bank. Steady state V* = v_ref + kappa (V1 sqrt(n) - v_ref) with v_ref the constant-CL speed at 45 deg: kappa 0.5 = the pilot holds half of the constant-CL speed change (assumption). The airspeed relaxes to V* with T_r = 3 s, about a quarter of the phugoid period pi sqrt(2) V / g = 12 s at 95 km/h (physical scale; the value is an assumption). ls1f_360kg (instantaneous constant CL) and constant_v are quasi-static references, not bounds: for slow varios the dynamics beat both (centring-theory section 18).",
+        "speed_coupling": 0.5,
+        "speed_ref_bank_deg": 45.0,
+        "speed_response_tau_s": 3.0
       }
     },
     "turbulence": {
@@ -137,6 +203,65 @@
       }
     },
     "vario": {
+      "borgelt_b800": {
+        "id": "borgelt_b800",
+        "name": "Borgelt B800 (about 2 s)",
+        "dead_time_s": 0.1,
+        "sample_rate_hz": 20,
+        "noise_sigma_ms": 0.05,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 2.0,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "Borgelt B800 manual, section 1.1 and appendix 2",
+            "url": "https://wingsandwheels.com/media//wysiwyg/PDF/Borgelt/B800man.pdf"
+          }
+        ],
+        "assumed": [
+          "dead_time_s",
+          "noise_sigma_ms",
+          "first-order filter shape",
+          "sample_rate_hz",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Basic variometer time constant 'around 2 seconds'; response adjustable fast/slow (no figures published). TE by probe."
+      },
+      "cambridge_302": {
+        "id": "cambridge_302",
+        "name": "Cambridge 302 (2.3 s to 67 %)",
+        "dead_time_s": 0.1,
+        "sample_rate_hz": 20,
+        "noise_sigma_ms": 0.05,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 2.07,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "Cambridge 302 Direct Digital Variometer manual v3, screens 4-5 and 9",
+            "url": "https://utahsoaring.org/wp-content/uploads/2024/04/302_v3.pdf"
+          }
+        ],
+        "assumed": [
+          "dead_time_s",
+          "noise_sigma_ms",
+          "first-order filter shape",
+          "sample_rate_hz",
+          "tau_s: first order assumed, from the recommended 2.3 s to 67 % (tau = 2.3 / -ln 0.33)",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Direct digital vario with a dedicated pressure sensor; response time set as time to 67 % of the final value, 2.3 s recommended for needle and audio. TE by probe (0 %) or electronic (~100 %)."
+      },
       "classic_needle": {
         "id": "classic_needle",
         "name": "Needle, tau 1.5 s + 1 Hz needle",
@@ -185,6 +310,191 @@
         "range_ms": 5.0,
         "notes": "Reference instrument: reads the true total-energy climb rate."
       },
+      "ilec_sb8_1s": {
+        "id": "ilec_sb8_1s",
+        "name": "ILEC SB-8 / SC-7, 1 s filter (2nd order)",
+        "dead_time_s": 0.005,
+        "sample_rate_hz": 120,
+        "noise_sigma_ms": 0.0,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 0.0,
+        "needle": {
+          "natural_freq_hz": 0.209,
+          "damping": 0.7
+        },
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "ILEC SB-8 manual (S/N 6900 on), sections 2.1, 2.2, 7.1",
+            "url": "https://ilec-gmbh.com/wp-content/uploads/2017/12/sb8man-SN6900-onwards.pdf"
+          },
+          {
+            "title": "ILEC SC-7 manual (2014)",
+            "url": "https://ilec-gmbh.com/wp-content/uploads/2017/12/SC7_manual_e_2014.pdf"
+          }
+        ],
+        "assumed": [
+          "natural_freq_hz and damping: fitted to the published step response (90 % in 2 s, 100 % in 2.5 s)",
+          "noise_sigma_ms",
+          "sample_rate_hz (analogue instrument)",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Thermal-flow sensor (thermistors, 5 ms response). '1 s' setting: second-order active filter, strongly damped; the manual gives 90 % of a step in about 2 s and 100 % in 2.5 s, fitted here by zeta 0.7, f_n 0.209 Hz (4.6 % overshoot). TE by probe."
+      },
+      "ilec_sb8_3s": {
+        "id": "ilec_sb8_3s",
+        "name": "ILEC SB-8 / SC-7, 3 s filter (1st order)",
+        "dead_time_s": 0.005,
+        "sample_rate_hz": 120,
+        "noise_sigma_ms": 0.0,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 3.04,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "ILEC SB-8 manual (S/N 6900 on), sections 2.1, 2.2, 7.1",
+            "url": "https://ilec-gmbh.com/wp-content/uploads/2017/12/sb8man-SN6900-onwards.pdf"
+          },
+          {
+            "title": "ILEC SC-7 manual (2014)",
+            "url": "https://ilec-gmbh.com/wp-content/uploads/2017/12/SC7_manual_e_2014.pdf"
+          }
+        ],
+        "assumed": [
+          "tau_s: from the published 90 % step time of 7 s (tau = 7 / ln 10)",
+          "noise_sigma_ms",
+          "sample_rate_hz (analogue instrument)",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Thermal-flow sensor. '3 s' setting: first-order active filter, 'response nearly equal to moving vane vario'; 90 % of a step in about 7 s."
+      },
+      "ilec_sn10_extra_slow": {
+        "id": "ilec_sn10_extra_slow",
+        "name": "ILEC SN10, 'Extra Slow' (3 s)",
+        "dead_time_s": 0.1,
+        "sample_rate_hz": 20,
+        "noise_sigma_ms": 0.05,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 3.0,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "ILEC SN10/SN10B user manual, section 3.11 Vario Tuning",
+            "url": "https://nadler.com/sn10/SN10manualEnglish.pdf"
+          }
+        ],
+        "assumed": [
+          "dead_time_s",
+          "noise_sigma_ms",
+          "first-order filter shape",
+          "sample_rate_hz",
+          "tau_s: the 'nominal response time' of 3 s read as a first-order time constant",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "SN10 setting for rough air or a poor TE system: nominal response time 3 s."
+      },
+      "ilec_sn10_filtered": {
+        "id": "ilec_sn10_filtered",
+        "name": "ILEC SN10, 'Filtered' (1 s)",
+        "dead_time_s": 0.1,
+        "sample_rate_hz": 20,
+        "noise_sigma_ms": 0.05,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 1.0,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "ILEC SN10/SN10B user manual, section 3.11 Vario Tuning",
+            "url": "https://nadler.com/sn10/SN10manualEnglish.pdf"
+          }
+        ],
+        "assumed": [
+          "dead_time_s",
+          "noise_sigma_ms",
+          "first-order filter shape",
+          "sample_rate_hz",
+          "tau_s: the 'nominal response time' of 1 s read as a first-order time constant",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Digital vario; 'Filtered' uses DSP for a nominal response time of 1 s with extra gust filtering and is the recommended setting. ILEC recommends no pneumatic gust filter."
+      },
+      "larus": {
+        "id": "larus",
+        "name": "LARUS (GNSS + IMU Kalman)",
+        "dead_time_s": 0.0,
+        "sample_rate_hz": 20,
+        "noise_sigma_ms": 0.025,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 0.0,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "gust_rejection": 0.8,
+        "sources": [
+          {
+            "title": "SteFly: LARUS stand-alone variometer, product page",
+            "url": "https://stefly.aero/en/product/larus-standalone/"
+          }
+        ],
+        "assumed": [
+          "sample_rate_hz",
+          "noise_sigma_ms: the published vertical-speed accuracy (about 2.5 cm/s, Competition) used as white noise",
+          "gust_rejection 0.8: 'short horizontal gusts largely filtered out', not quantified",
+          "dead_time_s and tau_s 0: the manufacturer states 'no delay'",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Kalman fusion of GNSS altitude and velocity with IMU vertical acceleration, without pressure readings; TE from GNSS ground speed and averaged wind. Vertical-speed accuracy about 2.5 cm/s (Competition) or 5 cm/s (Essential)."
+      },
+      "lxnav_s8x": {
+        "id": "lxnav_s8x",
+        "name": "LXNAV S8x / S10x (needle filter 2 s)",
+        "dead_time_s": 0.05,
+        "sample_rate_hz": 100,
+        "noise_sigma_ms": 0.05,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 2.0,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "LXNAV S8x/S10x user manual (May 2021), vario filters and technical data",
+            "url": "https://gliding.lxnav.com/wp-content/uploads/manuals/S8x-S10xManualEnglishVer800rev42.pdf"
+          }
+        ],
+        "assumed": [
+          "dead_time_s",
+          "noise_sigma_ms",
+          "first-order filter shape",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Digital vario sampled at 100 Hz; Vario Needle Filter 0.1-5 s, default 2.0 s (Sound Filter also 2.0 s). TE by probe (0 %) or electronic (100 %). Integrated inertial system and optional AHRS."
+      },
       "mvp_tau1p5": {
         "id": "mvp_tau1p5",
         "name": "MVP: first-order lag 1.5 s",
@@ -215,6 +525,24 @@
         "range_ms": 5.0,
         "notes": "Deliberately poor instrument for the lag study."
       },
+      "two_pole_0p7": {
+        "id": "two_pole_0p7",
+        "name": "Electronic, 2-pole filter (2 x 0.7 s)",
+        "dead_time_s": 0.25,
+        "sample_rate_hz": 20,
+        "noise_sigma_ms": 0.05,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 0.0,
+        "needle": {
+          "natural_freq_hz": 0.2274,
+          "damping": 1.0
+        },
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "notes": "Critically damped second-order filter = two first-order lags of 0.70 s: the same phase lag at the 17 s turn (29 deg) as a single tau of 1.5 s, with 40 dB/decade roll-off instead of 20. Illustrative, not a specific product."
+      },
       "uncompensated_tau1": {
         "id": "uncompensated_tau1",
         "name": "No TE compensation, tau 1 s",
@@ -229,9 +557,177 @@
         "quantization_ms": 0.0,
         "range_ms": 5.0,
         "notes": "Pure pressure-altitude vario: shows stick thermals when airspeed changes."
+      },
+      "winter_5stvm5": {
+        "id": "winter_5stvm5",
+        "name": "Winter 5 StVM 5 (57 mm, vane, tau 3.0 s)",
+        "dead_time_s": 0.0,
+        "sample_rate_hz": 120,
+        "noise_sigma_ms": 0.0,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 3.0,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "LZ design shop: Winter Variometer, 57 mm, +/-5 m/s, time constant 3,0 sec",
+            "url": "https://shop.lzdesign.si/product/winter-variometer-57-mm-m-s/"
+          }
+        ],
+        "assumed": [
+          "sample_rate_hz (continuous instrument)",
+          "noise_sigma_ms (friction and hysteresis not modelled)",
+          "dead_time_s",
+          "first-order response",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Mechanical vane variometer with capacity flask. Time constant 3.0 s as published. TE by external probe."
+      },
+      "winter_5stvm5_s": {
+        "id": "winter_5stvm5_s",
+        "name": "Winter 5 StVM 5 'S' (57 mm, vane, tau 1.8 s)",
+        "dead_time_s": 0.0,
+        "sample_rate_hz": 120,
+        "noise_sigma_ms": 0.0,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 1.8,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "LZ design shop: Winter Variometer, 57 mm, +/-5 m/s 'S', time constant 1,8 sec (5 StVM 5 'S', 0.9 l flask)",
+            "url": "https://shop.lzdesign.si/product/winter-variometer-57-mm-m-s-fast/"
+          }
+        ],
+        "assumed": [
+          "sample_rate_hz (continuous instrument)",
+          "noise_sigma_ms (friction and hysteresis not modelled)",
+          "dead_time_s",
+          "first-order response",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Fast version of the Winter vane vario: time constant 1.8 s, 0.9 l flask, as published."
+      },
+      "winter_5stvm5_static": {
+        "id": "winter_5stvm5_static",
+        "name": "Winter 5 StVM 5 on plain static (uncompensated, tau 3.0 s)",
+        "dead_time_s": 0.0,
+        "sample_rate_hz": 120,
+        "noise_sigma_ms": 0.0,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 0.0,
+        "tau_s": 3.0,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "LZ design shop: Winter Variometer, 57 mm, +/-5 m/s, time constant 3,0 sec",
+            "url": "https://shop.lzdesign.si/product/winter-variometer-57-mm-m-s/"
+          }
+        ],
+        "assumed": [
+          "sample_rate_hz (continuous instrument)",
+          "noise_sigma_ms (friction and hysteresis not modelled)",
+          "dead_time_s",
+          "first-order response",
+          "te_compensation 0: connected to the plain static port, no TE probe or compensator",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Same instrument as winter_5stvm5 but plumbed to static pressure: it reads dh/dt, so every exchange of height for airspeed (stick thermals) shows as climb or sink."
+      },
+      "xcvario": {
+        "id": "xcvario",
+        "name": "XCVario (damping 3 s)",
+        "dead_time_s": 0.1,
+        "sample_rate_hz": 20,
+        "noise_sigma_ms": 0.05,
+        "bias_ms": 0.0,
+        "scale_error": 0.0,
+        "te_compensation": 1.0,
+        "tau_s": 3.0,
+        "needle": null,
+        "quantization_ms": 0.0,
+        "range_ms": 5.0,
+        "sources": [
+          {
+            "title": "XCVario user manual (57/80 mm, 2023), Vario Damping",
+            "url": "https://xcvario.com/wp-content/uploads/2023/05/Handbuch-E-23.0508-1.pdf"
+          }
+        ],
+        "assumed": [
+          "dead_time_s",
+          "noise_sigma_ms",
+          "first-order filter shape",
+          "sample_rate_hz",
+          "tau_s: the default 'Vario Damping' of 3 s read as a first-order time constant (the manual says its Kalman filter reacts faster than simple damping, so this may overstate the lag)",
+          "te_compensation 1 (a good TE probe)",
+          "bias_ms 0, scale_error 0"
+        ],
+        "notes": "Open-hardware digital vario; Vario Damping default 3 s, up to 6 s useful for a smoother display. TE by probe or electronic."
       }
     },
     "pilot": {
+      "combined": {
+        "id": "combined",
+        "name": "Reichmann plus tighten in above-average lift",
+        "model": "technique",
+        "turn_direction": "right",
+        "bank_nominal_deg": 45,
+        "bank_min_deg": 20,
+        "bank_max_deg": 60,
+        "gain_rad_per_ms2": 0.3,
+        "derivative_tau_s": 0.5,
+        "reaction_delay_s": 0.3,
+        "roll_tau_s": 0.5,
+        "uses": "vario",
+        "notes": "reichmann_default plus the level term of level_surge: the level term acts as a phase lead of atan(k_L/(k*omega)) = 45 deg.",
+        "level_gain_rad_per_ms": 0.111,
+        "level_wait_s": 0.0
+      },
+      "level_surge": {
+        "id": "level_surge",
+        "name": "Tighten in above-average lift (level law only)",
+        "model": "technique",
+        "turn_direction": "right",
+        "bank_nominal_deg": 45,
+        "bank_min_deg": 20,
+        "bank_max_deg": 60,
+        "gain_rad_per_ms2": 0.0,
+        "derivative_tau_s": 0.5,
+        "reaction_delay_s": 0.3,
+        "roll_tau_s": 0.5,
+        "uses": "vario",
+        "notes": "No derivative term. Bank rises 0.111 rad (6.4 deg) per m/s of filtered reading above its mean over one nominal turn; 0.111 = k*omega of reichmann_default at 45 deg, so its centring rate equals Reichmann's at a 90 deg phase. Theory: centres in proportion to sin(dpsi).",
+        "level_gain_rad_per_ms": 0.111,
+        "level_wait_s": 0.0
+      },
+      "reichmann_asymmetric": {
+        "id": "reichmann_asymmetric",
+        "name": "Reichmann, asymmetric: open a little, close a lot",
+        "model": "technique",
+        "turn_direction": "right",
+        "bank_nominal_deg": 45,
+        "bank_min_deg": 20,
+        "bank_max_deg": 60,
+        "gain_rad_per_ms2": 0.3,
+        "derivative_tau_s": 0.5,
+        "reaction_delay_s": 0.3,
+        "roll_tau_s": 0.5,
+        "uses": "vario",
+        "notes": "Same mean derivative gain as reichmann_default (0.3), split 0.15 when the reading improves and 0.45 when it gets worse. Split is an assumption.",
+        "gain_open_rad_per_ms2": 0.15,
+        "gain_close_rad_per_ms2": 0.45
+      },
       "reichmann_default": {
         "id": "reichmann_default",
         "name": "Reichmann-type derivative pilot",
@@ -246,6 +742,130 @@
         "roll_tau_s": 0.5,
         "uses": "vario",
         "notes": "bank = nominal - gain * d(w_perceived)/dt: shallow when the reading improves, steepen when it gets worse. Gain, derivative filter, delay and roll lag are assumptions to be fitted to human logs in phase 3. uses = 'vario' or 'truth' (oracle upper bound)."
+      },
+      "reichmann_feel": {
+        "id": "reichmann_feel",
+        "name": "Reichmann + seat of the pants",
+        "model": "technique",
+        "turn_direction": "right",
+        "bank_nominal_deg": 45,
+        "bank_min_deg": 20,
+        "bank_max_deg": 60,
+        "gain_rad_per_ms2": 0.3,
+        "derivative_tau_s": 0.5,
+        "reaction_delay_s": 0.3,
+        "roll_tau_s": 0.5,
+        "uses": "vario",
+        "feel_gain_rad_per_ms2": 0.3,
+        "feel_tau_s": 0.5,
+        "feel_threshold_ms2": 0.1,
+        "notes": "Reichmann on the vario plus the same law on the vertical acceleration felt in the seat (no instrument lag). Feel gain = vario gain and tau 0.5 s are assumptions. Threshold 0.1 m/s^2: absolute heave detection thresholds measured at 0.3-1 Hz are 0.05-0.15 m/s^2 (Nesti et al. 2014, Exp Brain Res 232:303, table 2); at the turn frequency and on top of the 1.4 g of the turn the real threshold is probably higher (unmeasured)."
+      },
+      "switch_tight": {
+        "id": "switch_tight",
+        "name": "Switch: Reichmann, then roll in hard at the remembered peak (Pablo's narrow-thermal technique)",
+        "model": "technique",
+        "turn_direction": "right",
+        "bank_nominal_deg": 45,
+        "bank_min_deg": 20,
+        "bank_max_deg": 60,
+        "gain_rad_per_ms2": 0.3,
+        "derivative_tau_s": 0.5,
+        "reaction_delay_s": 0.3,
+        "roll_tau_s": 0.5,
+        "uses": "vario",
+        "notes": "Pablo's description (2026-12-20): Reichmann for at least 3 turns to locate the lift; then, anticipating, roll in to 50-60 deg as he enters the strong part, flying faster; hold (open only a little) while climbing; when lost, back to about 40 deg with a very attenuated Reichmann for 2-3 near-perfect turns, then again. The peak heading is remembered from the vario as perceived (lag included). Anticipation 1.5 s, +10 km/h (keeps the stall margin of 1.15 at 60 deg), gains 0.1 and 'lost' = the last tight turn averaging below the turn mean before the roll-in are assumptions.",
+        "switch": {
+          "after_turns": 3,
+          "tight_bank_deg": 60,
+          "tight_gain_rad_per_ms2": 0.1,
+          "tight_speed_kmh": 10,
+          "probe_bank_deg": 40,
+          "probe_gain_rad_per_ms2": 0.1,
+          "probe_turns": 2,
+          "anticipation_s": 1.5,
+          "trigger": "memory",
+          "source": "vario",
+          "lost_turns": 1.0
+        }
+      },
+      "switch_tight_level": {
+        "id": "switch_tight_level",
+        "name": "Switch technique, reactive roll-in on the vario",
+        "model": "technique",
+        "turn_direction": "right",
+        "bank_nominal_deg": 45,
+        "bank_min_deg": 20,
+        "bank_max_deg": 60,
+        "gain_rad_per_ms2": 0.3,
+        "derivative_tau_s": 0.5,
+        "reaction_delay_s": 0.3,
+        "roll_tau_s": 0.5,
+        "uses": "vario",
+        "notes": "As switch_tight, but without anticipation: the pilot rolls in when the vario reading exceeds its turn mean by 0.8 m/s.",
+        "switch": {
+          "after_turns": 3,
+          "tight_bank_deg": 60,
+          "tight_gain_rad_per_ms2": 0.1,
+          "tight_speed_kmh": 10,
+          "probe_bank_deg": 40,
+          "probe_gain_rad_per_ms2": 0.1,
+          "probe_turns": 2,
+          "anticipation_s": 1.5,
+          "trigger": "level",
+          "source": "vario",
+          "lost_turns": 1.0,
+          "level_threshold_ms": 0.8
+        }
+      },
+      "switch_tight_seat": {
+        "id": "switch_tight_seat",
+        "name": "Switch technique, peak located by feel",
+        "model": "technique",
+        "turn_direction": "right",
+        "bank_nominal_deg": 45,
+        "bank_min_deg": 20,
+        "bank_max_deg": 60,
+        "gain_rad_per_ms2": 0.3,
+        "derivative_tau_s": 0.5,
+        "reaction_delay_s": 0.3,
+        "roll_tau_s": 0.5,
+        "uses": "vario",
+        "notes": "As switch_tight, but the pilot locates the peak by what he feels (the air's vertical velocity through 0.5 s, no instrument lag). Idealised: the seat senses acceleration, not velocity.",
+        "switch": {
+          "after_turns": 3,
+          "tight_bank_deg": 60,
+          "tight_gain_rad_per_ms2": 0.1,
+          "tight_speed_kmh": 10,
+          "probe_bank_deg": 40,
+          "probe_gain_rad_per_ms2": 0.1,
+          "probe_turns": 2,
+          "anticipation_s": 1.5,
+          "trigger": "memory",
+          "source": "seat",
+          "lost_turns": 1.0
+        }
+      },
+      "tighten_stay": {
+        "id": "tighten_stay",
+        "name": "Reichmann plus one-shot tighten to stay",
+        "model": "technique",
+        "turn_direction": "right",
+        "bank_nominal_deg": 45,
+        "bank_min_deg": 20,
+        "bank_max_deg": 60,
+        "gain_rad_per_ms2": 0.3,
+        "derivative_tau_s": 0.5,
+        "reaction_delay_s": 0.3,
+        "roll_tau_s": 0.5,
+        "uses": "vario",
+        "notes": "reichmann_default; once the filtered reading is 0.8 m/s above its mean over one turn (after the first turn), the base bank goes from 45 to 55 deg for the rest of the flight. Threshold and bank are assumptions.",
+        "tighten": {
+          "threshold_ms": 0.8,
+          "reference": "turn_mean",
+          "bank_deg": 55,
+          "after_s": 17.0
+        }
       }
     }
   };

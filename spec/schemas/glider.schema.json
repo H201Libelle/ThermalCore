@@ -104,6 +104,32 @@
     "roll_rate_max_deg_s": {
       "type": "number",
       "exclusiveMinimum": 0
+    },
+    "speed_error_sigma_kmh": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Pilot's airspeed-hold error, standard deviation (km/h); 0 = holds the speed law exactly"
+    },
+    "speed_error_tau_s": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Correlation time of the airspeed-hold error (s)"
+    },
+    "speed_coupling": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Steady-state coupling of airspeed to the constant-CL law: V = v_ref + kappa (V1 sqrt(n) - v_ref). 1 = constant CL (default), 0 = constant airspeed v_ref. constant_cl mode only."
+    },
+    "speed_ref_bank_deg": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 90,
+      "description": "Bank at which v_ref is the constant-CL speed (default 45)."
+    },
+    "speed_response_tau_s": {
+      "type": "number",
+      "minimum": 0,
+      "description": "First-order time constant with which the airspeed relaxes to its steady-state value (phugoid + pilot pitch loop); 0 = instantaneous (default)."
     }
   },
   "additionalProperties": false

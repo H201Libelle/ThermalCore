@@ -1,0 +1,30 @@
+{
+  "id": "cambridge_302",
+  "name": "Cambridge 302 (2.3 s to 67 %)",
+  "dead_time_s": 0.1,
+  "sample_rate_hz": 20,
+  "noise_sigma_ms": 0.05,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 2.07,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "sources": [
+    {
+      "title": "Cambridge 302 Direct Digital Variometer manual v3, screens 4-5 and 9",
+      "url": "https://utahsoaring.org/wp-content/uploads/2024/04/302_v3.pdf"
+    }
+  ],
+  "assumed": [
+    "dead_time_s",
+    "noise_sigma_ms",
+    "first-order filter shape",
+    "sample_rate_hz",
+    "tau_s: first order assumed, from the recommended 2.3 s to 67 % (tau = 2.3 / -ln 0.33)",
+    "te_compensation 1 (a good TE probe)",
+    "bias_ms 0, scale_error 0"
+  ],
+  "notes": "Direct digital vario with a dedicated pressure sensor; response time set as time to 67 % of the final value, 2.3 s recommended for needle and audio. TE by probe (0 %) or electronic (~100 %)."
+}

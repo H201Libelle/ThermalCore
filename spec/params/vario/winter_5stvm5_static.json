@@ -1,0 +1,29 @@
+{
+  "id": "winter_5stvm5_static",
+  "name": "Winter 5 StVM 5 on plain static (uncompensated, tau 3.0 s)",
+  "dead_time_s": 0.0,
+  "sample_rate_hz": 120,
+  "noise_sigma_ms": 0.0,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 0.0,
+  "tau_s": 3.0,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "sources": [
+    {
+      "title": "LZ design shop: Winter Variometer, 57 mm, +/-5 m/s, time constant 3,0 sec",
+      "url": "https://shop.lzdesign.si/product/winter-variometer-57-mm-m-s/"
+    }
+  ],
+  "assumed": [
+    "sample_rate_hz (continuous instrument)",
+    "noise_sigma_ms (friction and hysteresis not modelled)",
+    "dead_time_s",
+    "first-order response",
+    "te_compensation 0: connected to the plain static port, no TE probe or compensator",
+    "bias_ms 0, scale_error 0"
+  ],
+  "notes": "Same instrument as winter_5stvm5 but plumbed to static pressure: it reads dh/dt, so every exchange of height for airspeed (stick thermals) shows as climb or sink."
+}

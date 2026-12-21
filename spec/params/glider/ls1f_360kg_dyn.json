@@ -1,0 +1,36 @@
+{
+  "id": "ls1f_360kg_dyn",
+  "name": "LS1-f at 360 kg, speed dynamics (kappa 0.5, T_r 3 s)",
+  "mass_kg": 360,
+  "wing_area_m2": 9.75,
+  "rho_kg_m3": 1.225,
+  "polar": {
+    "reference_mass_kg": 345,
+    "points": [
+      {
+        "v_kmh": 100,
+        "sink_ms": 0.75
+      },
+      {
+        "v_kmh": 120,
+        "sink_ms": 0.98
+      },
+      {
+        "v_kmh": 150,
+        "sink_ms": 1.6
+      }
+    ],
+    "source": "XCSoar src/Polar/PolarStore.cpp, entry 'LS-1f', marked 'from idaflieg'. Fitted here as w = A V^3 + B / V (parabolic drag polar). Thermalling speeds lie below the lowest point, so sink there is an extrapolation and is probably optimistic near CLmax."
+  },
+  "cl_max": 1.57,
+  "cl_max_source": "Derived, not measured: flight manual 2.3 gives the green-arc lower limit 80 km/h = 1.1 VS1 at max mass 390 kg and forward CG, so VS1 = 72.7 km/h and CLmax = 2 m g / (rho S VS1^2) = 1.57. Trimmed, forward-CG value.",
+  "speed_mode": "constant_cl",
+  "thermal_speed_margin": 1.15,
+  "airspeed_kmh": 90,
+  "max_bank_deg": 60,
+  "roll_rate_max_deg_s": 42,
+  "notes": "Study default since 2026-12-19 (Pablo's choice). Same glider as ls1f_360kg; the airspeed is no longer a static function of bank. Steady state V* = v_ref + kappa (V1 sqrt(n) - v_ref) with v_ref the constant-CL speed at 45 deg: kappa 0.5 = the pilot holds half of the constant-CL speed change (assumption). The airspeed relaxes to V* with T_r = 3 s, about a quarter of the phugoid period pi sqrt(2) V / g = 12 s at 95 km/h (physical scale; the value is an assumption). ls1f_360kg (instantaneous constant CL) and constant_v are quasi-static references, not bounds: for slow varios the dynamics beat both (centring-theory section 18).",
+  "speed_coupling": 0.5,
+  "speed_ref_bank_deg": 45.0,
+  "speed_response_tau_s": 3.0
+}

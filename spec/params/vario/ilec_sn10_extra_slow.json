@@ -1,0 +1,30 @@
+{
+  "id": "ilec_sn10_extra_slow",
+  "name": "ILEC SN10, 'Extra Slow' (3 s)",
+  "dead_time_s": 0.1,
+  "sample_rate_hz": 20,
+  "noise_sigma_ms": 0.05,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 3.0,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "sources": [
+    {
+      "title": "ILEC SN10/SN10B user manual, section 3.11 Vario Tuning",
+      "url": "https://nadler.com/sn10/SN10manualEnglish.pdf"
+    }
+  ],
+  "assumed": [
+    "dead_time_s",
+    "noise_sigma_ms",
+    "first-order filter shape",
+    "sample_rate_hz",
+    "tau_s: the 'nominal response time' of 3 s read as a first-order time constant",
+    "te_compensation 1 (a good TE probe)",
+    "bias_ms 0, scale_error 0"
+  ],
+  "notes": "SN10 setting for rough air or a poor TE system: nominal response time 3 s."
+}

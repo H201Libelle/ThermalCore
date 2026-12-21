@@ -1,0 +1,18 @@
+{
+  "id": "reichmann_feel",
+  "name": "Reichmann + seat of the pants",
+  "model": "technique",
+  "turn_direction": "right",
+  "bank_nominal_deg": 45,
+  "bank_min_deg": 20,
+  "bank_max_deg": 60,
+  "gain_rad_per_ms2": 0.3,
+  "derivative_tau_s": 0.5,
+  "reaction_delay_s": 0.3,
+  "roll_tau_s": 0.5,
+  "uses": "vario",
+  "feel_gain_rad_per_ms2": 0.3,
+  "feel_tau_s": 0.5,
+  "feel_threshold_ms2": 0.1,
+  "notes": "Reichmann on the vario plus the same law on the vertical acceleration felt in the seat (no instrument lag). Feel gain = vario gain and tau 0.5 s are assumptions. Threshold 0.1 m/s^2: absolute heave detection thresholds measured at 0.3-1 Hz are 0.05-0.15 m/s^2 (Nesti et al. 2014, Exp Brain Res 232:303, table 2); at the turn frequency and on top of the 1.4 g of the turn the real threshold is probably higher (unmeasured)."
+}

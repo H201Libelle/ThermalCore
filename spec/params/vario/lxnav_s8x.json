@@ -1,0 +1,28 @@
+{
+  "id": "lxnav_s8x",
+  "name": "LXNAV S8x / S10x (needle filter 2 s)",
+  "dead_time_s": 0.05,
+  "sample_rate_hz": 100,
+  "noise_sigma_ms": 0.05,
+  "bias_ms": 0.0,
+  "scale_error": 0.0,
+  "te_compensation": 1.0,
+  "tau_s": 2.0,
+  "needle": null,
+  "quantization_ms": 0.0,
+  "range_ms": 5.0,
+  "sources": [
+    {
+      "title": "LXNAV S8x/S10x user manual (May 2021), vario filters and technical data",
+      "url": "https://gliding.lxnav.com/wp-content/uploads/manuals/S8x-S10xManualEnglishVer800rev42.pdf"
+    }
+  ],
+  "assumed": [
+    "dead_time_s",
+    "noise_sigma_ms",
+    "first-order filter shape",
+    "te_compensation 1 (a good TE probe)",
+    "bias_ms 0, scale_error 0"
+  ],
+  "notes": "Digital vario sampled at 100 Hz; Vario Needle Filter 0.1-5 s, default 2.0 s (Sound Filter also 2.0 s). TE by probe (0 %) or electronic (100 %). Integrated inertial system and optional AHRS."
+}

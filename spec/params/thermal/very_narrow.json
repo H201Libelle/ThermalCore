@@ -1,0 +1,15 @@
+{
+  "id": "very_narrow",
+  "name": "Very narrow strong core: Gaussian 6.5 m/s, sigma 45 m",
+  "model": "gauss_ring",
+  "centre_m": [
+    0,
+    0
+  ],
+  "core_strength_ms": 6.5,
+  "core_sigma_m": 45,
+  "ring_strength_ms": 1.0,
+  "ring_radius_m": 130,
+  "ring_sigma_m": 40,
+  "notes": "Illustrative very narrow, strong thermal for the switch technique (2026-12-20): half-lift radius 53 m. LS1-f perfectly centred, study speed law: +0.39 m/s at 45 deg (R 72 m), +1.34 at 55 deg (R 56 m, stall margin 1.09), +1.59 at 60 deg (R 50 m, margin 1.06); at the margin of 45 deg (1.15): +0.82 at 55 deg +5 km/h (R 62 m), +0.66 at 60 deg +10 km/h (R 60 m). Not fitted to measurements."
+}

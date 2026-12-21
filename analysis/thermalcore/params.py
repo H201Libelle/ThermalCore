@@ -99,6 +99,10 @@ def derive_glider(g: dict) -> dict:
         "v0": v0,
         "max_bank": max_bank,
         "roll_rate_max": g["roll_rate_max_deg_s"] * DEG,
+        # speed dynamics (model.md 4.2): steady-state coupling to the constant-CL law and response time
+        "kappa": float(g.get("speed_coupling", 1.0)),
+        "v_ref": v1 / math.sqrt(math.cos(g.get("speed_ref_bank_deg", 45.0) * DEG)) if mode == "constant_cl" else v0,
+        "t_resp": float(g.get("speed_response_tau_s", 0.0)),
     }
 
 
@@ -107,7 +111,9 @@ def speed(gd: dict, phi):
     import numpy as np
 
     if gd["mode"] == "constant_cl":
-        return gd["v1"] / np.sqrt(np.cos(phi))
+        v = gd["v1"] / np.sqrt(np.cos(phi))
+        k = gd.get("kappa", 1.0)
+        return v if k == 1.0 else gd["v_ref"] + k * (v - gd["v_ref"])
     return np.full_like(np.asarray(phi, dtype=float), gd["v0"])
 
 

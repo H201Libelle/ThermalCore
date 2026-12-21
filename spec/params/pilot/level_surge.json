@@ -1,0 +1,17 @@
+{
+  "id": "level_surge",
+  "name": "Tighten in above-average lift (level law only)",
+  "model": "technique",
+  "turn_direction": "right",
+  "bank_nominal_deg": 45,
+  "bank_min_deg": 20,
+  "bank_max_deg": 60,
+  "gain_rad_per_ms2": 0.0,
+  "derivative_tau_s": 0.5,
+  "reaction_delay_s": 0.3,
+  "roll_tau_s": 0.5,
+  "uses": "vario",
+  "notes": "No derivative term. Bank rises 0.111 rad (6.4 deg) per m/s of filtered reading above its mean over one nominal turn; 0.111 = k*omega of reichmann_default at 45 deg, so its centring rate equals Reichmann's at a 90 deg phase. Theory: centres in proportion to sin(dpsi).",
+  "level_gain_rad_per_ms": 0.111,
+  "level_wait_s": 0.0
+}
