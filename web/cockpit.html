@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ThermalCore: explorador en cabina</title>
+  <meta name="claude:search" content="A real-time cockpit view of a simulated sailplane centring a thermal, for learning rather than gaming: horizon with sky, fields and cumulus that bank and turn with the glider, an instrument panel (airspeed, the selected variometer, altimeter and an ideal reference variometer in the corner), variometer audio, and a small map of the glider, the lift and the tracks of up to three variometer and centring-technique configurations flown side by side in the same air, with wind, amorphous or evolving thermals." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="explorer.css" />
+  <link rel="stylesheet" href="cockpit.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <p class="kicker">ThermalCore · explorador en cabina</p>
+      <h1>Lo que ve y oye el piloto mientras centra</h1>
+      <p class="sub">El mismo modelo que el explorador de centrado, a velocidad real: el planeador vuela solo con la técnica elegida, y tú miras la cabina. Las tres configuraciones vuelan a la vez en el mismo aire; la cabina muestra una de ellas.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="stage">
+      <section class="view" aria-label="Cabina">
+        <canvas id="cockpit" role="img" aria-label="Vista desde la cabina: horizonte, nubes y panel de instrumentos"></canvas>
+        <div class="player">
+          <button id="play" type="button">Pausa</button>
+          <button id="restart" type="button" class="ghost">Reiniciar</button>
+          <label class="inline">Velocidad<select id="speed">
+            <option value="1" selected>×1 (real)</option>
+            <option value="2">×2</option>
+            <option value="4">×4</option>
+            <option value="8">×8</option>
+          </select></label>
+          <label class="inline">Cabina de<select id="seat"></select></label>
+          <span class="clock" id="clock">0 s</span>
+        </div>
+        <div class="player">
+          <button id="sound" type="button" class="ghost" aria-pressed="false">Activar sonido</button>
+          <label class="inline">Suena<select id="sound-src">
+            <option value="cockpit" selected>El vario de la cabina</option>
+            <option value="ideal">El vario ideal</option>
+          </select></label>
+          <label class="check"><input type="checkbox" id="aid" checked /> Ver la térmica (ayuda)</label>
+          <label class="check"><input type="checkbox" id="ghosts" checked /> Ver los otros planeadores</label>
+          <label class="check"><input type="checkbox" id="ideal-needle" checked /> Aguja del vario ideal sobre el vario</label>
+        </div>
+        <p class="note">Sonido: pitidos cada vez más agudos y rápidos al subir; tono grave continuo al bajar más de 1.5 m/s; silencio entre medias. El interruptor AUDIO del panel hace lo mismo que el botón. El Winter real no suena: aquí suena su aguja para poder comparar. La altitud de salida (1000 m) es arbitraria.</p>
+      </section>
+
+      <aside class="side" aria-label="Vario ideal, mapa y lecturas">
+        <div class="ideal-card">
+          <h2>Vario ideal <span class="tag">simulación</span></h2>
+          <div class="ideal-body">
+            <canvas id="ideal" role="img" aria-label="Vario ideal"></canvas>
+            <div class="ideal-text">
+              <p class="iv-row"><span>Ideal</span><b id="ideal-val">0.0 m/s</b></p>
+              <p class="iv-row"><span>Cabina · <em id="cockpit-name"></em></span><b id="cockpit-val">0.0 m/s</b></p>
+            </div>
+          </div>
+          <p class="note">Lo que marcaría un vario perfecto: ascenso del aire menos el descenso propio, sin retardo, sin lag y sin ruido. No existe en el avión; está aquí solo para comparar. Con el interruptor IDEAL del panel, su aguja roja aparece también sobre el vario de la cabina: el ángulo entre las dos agujas es lo que añade el instrumento.</p>
+        </div>
+        <div class="figure">
+          <div class="fig-head">
+            <h2>Mapa</h2>
+            <p class="note" id="map-note">Centrado en la térmica; norte arriba.</p>
+          </div>
+          <canvas id="map" role="img" aria-label="Mapa: térmica, planeadores y trazas"></canvas>
+          <label class="inline map-frame">Trazas<select id="frame">
+            <option value="thermal" selected>En el marco de la térmica (como el explorador)</option>
+            <option value="ground">Sobre el suelo (traza GPS)</option>
+          </select></label>
+        </div>
+        <div id="readouts" class="readouts" aria-live="off"></div>
+      </aside>
+    </div>
+
+    <section class="controls cockpit-controls" aria-label="Configuración">
+      <fieldset class="card">
+        <legend>Escenario</legend>
+        <div class="grid g4">
+          <label>Térmica<select id="g-thermal"></select></label>
+          <label>Forma<select id="g-shape">
+            <option value="round">Redonda</option>
+            <option value="amorphous">Amorfa (4 lóbulos)</option>
+            <option value="evolving">Amorfa que evoluciona</option>
+          </select></label>
+          <label>Forma nº (1 a 6)<input id="g-shapeseed" type="number" min="1" max="6" step="1" /></label>
+          <label>Turbulencia<select id="g-turb"></select></label>
+          <label>Viento (m/s)<input id="g-wind" type="number" min="0" max="15" step="1" /></label>
+          <label>La térmica deriva a (× viento)<input id="g-drift" type="number" min="0" max="1" step="0.1" /></label>
+          <label class="w2">Viento desde<select id="g-winddir">
+            <option value="head">De cara al llegar</option>
+            <option value="tail">De cola al llegar</option>
+            <option value="core_side">Del lado de la térmica</option>
+            <option value="far_side">Del lado contrario a la térmica</option>
+          </select></label>
+          <label class="w2">Inicio<select id="g-start">
+            <option value="away">En recto, gira al lado contrario (conservador)</option>
+            <option value="toward">En recto, gira hacia la térmica</option>
+            <option value="circling">Ya girando, círculo descentrado</option>
+          </select></label>
+          <label>Alabeo nominal (°)<input id="g-bank" type="number" min="30" max="55" step="1" /></label>
+          <label>Duración (s)<input id="g-dur" type="number" min="30" max="600" step="10" /></label>
+          <label class="w2">Velocidad en viraje<select id="g-speed">
+            <option value="dyn">Dinámica (κ 0.5, respuesta 3 s; por defecto)</option>
+            <option value="cl">Sigue al alabeo al instante (C<sub>L</sub> constante)</option>
+            <option value="v">Constante (cuasiestático)</option>
+          </select></label>
+          <label>Error de velocidad en una vuelta<select id="g-svband">
+            <option value="0">0 (solo teórico)</option>
+            <option value="2.5">±2.5 km/h</option>
+            <option value="5">±5 km/h (control muy bueno)</option>
+            <option value="10">±10 km/h (normal)</option>
+            <option value="15">±15 km/h</option>
+            <option value="20">±20 km/h (piloto torpe)</option>
+          </select></label>
+          <label>Vuelo nº (semilla, 1 a 12)<input id="g-seed" type="number" min="1" max="12" step="1" /></label>
+        </div>
+        <label class="check same"><input type="checkbox" id="g-same" /> Mismo piloto en todas las configuraciones (el de A)</label>
+        <p class="note">Cada cambio reinicia el vuelo. Para comparar con detalle (parámetros del vario y del piloto, medianas de muchos vuelos, teoría) usa el explorador de centrado: este visor usa el mismo modelo y, con la misma semilla, vuela exactamente el mismo vuelo.</p>
+      </fieldset>
+      <div id="cards" class="cards"></div>
+    </section>
+  </main>
+
+  <script src="src/params.js"></script>
+  <script src="src/physics.js"></script>
+  <script src="src/pilots.js"></script>
+  <script src="src/catalog.js"></script>
+  <script src="cockpit.js"></script>
+</body>
+</html>

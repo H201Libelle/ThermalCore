@@ -22,7 +22,7 @@ three ways, all built on one shared model:
 | `analysis/thermalcore/` | Python reference model, pilot, simulation, metrics, theory |
 | `analysis/scripts/` | Sweeps, golden-vector generator, params sync |
 | `analysis/results/` | Output of the first lag sweep (figures, CSV, summary) |
-| `web/` | The explorer (`explorer.html`: compare varios and centring techniques, no flying), `src/catalog.js` (its presets), the game (`index.html`, `main.js`, `style.css`), `src/physics.js` and `src/pilots.js` (ports of the model and of the pilots, metrics and theory), `src/params.js` (generated) |
+| `web/` | The explorer (`explorer.html`: compare varios and centring techniques, no flying), the cockpit explorer (`cockpit.html`: the same flights in real time, seen and heard from the cockpit), `src/catalog.js` (presets both share), the game (`index.html`, `main.js`, `style.css`), `src/physics.js` and `src/pilots.js` (ports of the model and of the pilots, metrics and theory), `src/params.js` (generated) |
 | `testdata/golden/` | Reference trajectories that the JS port must reproduce |
 | `testdata/logs/` | A flight log written by the game's own log code, replayed by the Python tests |
 | `testdata/pilots/` | Reference centring runs of every pilot technique, which `web/src/pilots.js` must reproduce |
@@ -43,6 +43,17 @@ first flight of each combination in a loop, one panel each. The scenario
 can add the thermal's radial flow (horizontal gusts a TE vario reads as
 lift), each vario has a gust-rejection setting and an optional second-order
 filter, and each pilot can also use the seat of the pants.
+
+**Cockpit explorer.** Open `web/cockpit.html` (no build, no server). The same
+flights as the explorer (same model, presets and seeds), stepped in real time
+(x1 to x8) and seen from the cockpit: horizon, fields and cumulus that turn
+and bank with the glider, a DG-style T panel (airspeed, the chosen vario,
+altimeter, compass, a flight computer with a moving map), vario audio (panel
+switch or button), an optional red needle of an ideal vario laid over the
+cockpit vario (panel switch IDEAL; the ideal vario is a simulation reference,
+also shown outside the cockpit), the other configurations' gliders flying the
+same air with their height relative to yours, and a map of the lift and the
+tracks, in the thermal's frame or over the ground.
 
 **Game.** No build and no dependencies: open `web/index.html` in a browser, or
 serve the `web/` folder over HTTP (better for the audio). On Cloudflare Pages,
